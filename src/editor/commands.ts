@@ -5,6 +5,7 @@ import { openSearchPanel } from "@codemirror/search";
 import { LIST_PREFIX_RE, listMarkerEnd } from "./listMarker";
 import { planBlockInsert } from "./blockInsert";
 import { buildTableSnippet } from "./tableSource";
+import { t as tr } from "../i18n";
 
 export { redo, selectAll, undo };
 
@@ -177,7 +178,10 @@ export function insertBlockSnippet(
 }
 
 export function insertTable(view: EditorView): number {
-  return insertBlockSnippet(view, buildTableSnippet(2, 2));
+  return insertBlockSnippet(
+    view,
+    buildTableSnippet(2, 2, (i) => tr(`table.col${i + 1}`)),
+  );
 }
 
 export function insertCodeBlock(view: EditorView): void {
@@ -203,7 +207,7 @@ export function insertHr(view: EditorView): void {
 export function insertLink(view: EditorView): void {
   const state = view.state;
   const { from, to } = state.selection.main;
-  const text = state.sliceDoc(from, to) || "链接";
+  const text = state.sliceDoc(from, to) || tr("editor.linkText");
   const url = "url";
   const insert = `[${text}](${url})`;
   const urlPos = from + 1 + text.length + 2;

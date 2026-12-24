@@ -4,7 +4,7 @@ import { formatShortcut } from "../shortcuts";
 export interface MenuAction {
   label: string;
   shortcut?: string;
-  run: () => void | Promise<void>;
+  run: (anchor?: HTMLElement, rect?: DOMRect) => void | Promise<void>;
   checked?: () => boolean;
   disabled?: () => boolean;
 }
@@ -16,7 +16,12 @@ export interface MenuDef {
   items: MenuEntry[];
 }
 
+/** 同一 host 重新构建菜单时先清理旧监听，避免语言切换反复重建导致监听堆积。 */
+const barCleanups = new WeakMap<HTMLElement, () => void>();
+
 export function createMenuBar(host: HTMLElement, menus: MenuDef[]): void {
+  barCleanups.get(host)?.();
+  barCleanups.delete(host);
   host.classList.add("menubar");
   host.innerHTML = "";
 
@@ -74,8 +79,10 @@ export function createMenuBar(host: HTMLElement, menus: MenuDef[]): void {
         item.appendChild(sc);
       }
       item.addEventListener("click", () => {
+        // 关闭面板后再取 rect 会变成 0，所以先量好位置再关
+        const rect = item.getBoundingClientRect();
         close();
-        void entry.run();
+        void entry.run(item, rect);
       });
       panel.appendChild(item);
     }
@@ -111,9 +118,10 @@ export function createMenuBar(host: HTMLElement, menus: MenuDef[]): void {
   host.appendChild(panel);
 
   // 面板是 host 的子节点：鼠标离开菜单栏+下拉区域（含间隙）时延迟收起
-  host.addEventListener("mouseleave", () => {
+  const onLeave = () => {
     if (openIndex >= 0) scheduleClose();
-  });
+  };
+  host.addEventListener("mouseleave", onLeave);
   host.addEventListener("mouseenter", cancelCloseTimer);
 
   const onDown = (e: MouseEvent) => {
@@ -125,4 +133,13 @@ export function createMenuBar(host: HTMLElement, menus: MenuDef[]): void {
   window.addEventListener("mousedown", onDown, true);
   window.addEventListener("keydown", onKey);
   window.addEventListener("blur", close);
+
+  barCleanups.set(host, () => {
+    cancelCloseTimer();
+    host.removeEventListener("mouseleave", onLeave);
+    host.removeEventListener("mouseenter", cancelCloseTimer);
+    window.removeEventListener("mousedown", onDown, true);
+    window.removeEventListener("keydown", onKey);
+    window.removeEventListener("blur", close);
+  });
 }

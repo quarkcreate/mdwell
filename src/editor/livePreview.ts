@@ -18,6 +18,8 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import type { BlockSpan, DocModel, InlineSpan, Range as SpanRange, TableModel } from "../wasm/types";
 import { EMPTY_MODEL } from "../wasm/types";
 import { parseMarkdown } from "../wasm/loader";
+import { t as tr } from "../i18n";
+import { UI_FONT_STACK } from "../fonts";
 import {
   buildTableSource,
   hasTablePrefix,
@@ -216,7 +218,7 @@ class MermaidWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "cm-md-mermaid";
-    wrap.textContent = "mermaid 渲染中…";
+    wrap.textContent = tr("widget.mermaidLoading");
     const id = `mermaid-${Math.random().toString(36).slice(2)}`;
     void getMermaid().then(async (mermaid) => {
       try {
@@ -224,7 +226,7 @@ class MermaidWidget extends WidgetType {
           startOnLoad: false,
           securityLevel: "strict",
           theme: "default",
-          fontFamily: "'Segoe UI', 'Microsoft YaHei', sans-serif",
+          fontFamily: UI_FONT_STACK,
         });
         const { svg } = await mermaid.render(id, this.code);
         if (wrap.isConnected) {
@@ -233,7 +235,7 @@ class MermaidWidget extends WidgetType {
         }
       } catch (err) {
         if (wrap.isConnected) {
-          wrap.textContent = `Mermaid 渲染失败：${String(err)}`;
+          wrap.textContent = tr("widget.mermaidError", { message: String(err) });
           wrap.classList.add("cm-md-mermaid-error");
         }
       }
@@ -355,7 +357,7 @@ class ImageWidget extends WidgetType {
     img.loading = "lazy";
     img.addEventListener("error", () => {
       wrap.classList.add("cm-md-image-error");
-      wrap.textContent = `图片加载失败：${this.alt || this.src}`;
+      wrap.textContent = tr("widget.imageLoadError", { src: this.alt || this.src });
     });
     wrap.appendChild(img);
     wrap.addEventListener("click", () => {
@@ -589,7 +591,7 @@ class TableEditWidget extends WidgetType {
     const corner = document.createElement("button");
     corner.type = "button";
     corner.className = "cm-md-table-corner";
-    corner.title = "表格操作（增删行/列、对齐）";
+    corner.title = tr("table.cornerTitle");
     corner.textContent = "＋";
     corner.addEventListener("mousedown", (e) => e.preventDefault());
     corner.addEventListener("click", (e) => {
@@ -961,15 +963,15 @@ class TableEditWidget extends WidgetType {
       });
       m.appendChild(b);
     };
-    add("上方插入行", () => this.insertRow(r), avail.insertRowAbove);
-    add("下方插入行", () => this.insertRow(r + 1), avail.insertRowBelow);
-    add("删除本行", () => this.deleteRow(r), avail.deleteRow);
-    add("左侧插入列", () => this.insertCol(c), avail.insertColLeft);
-    add("右侧插入列", () => this.insertCol(c + 1), avail.insertColRight);
-    add("删除本列", () => this.deleteCol(c), avail.deleteCol);
-    add("左对齐", () => this.setAlign(c, "left"));
-    add("居中", () => this.setAlign(c, "center"));
-    add("右对齐", () => this.setAlign(c, "right"));
+    add(tr("tableMenu.insertRowAbove"), () => this.insertRow(r), avail.insertRowAbove);
+    add(tr("tableMenu.insertRowBelow"), () => this.insertRow(r + 1), avail.insertRowBelow);
+    add(tr("tableMenu.deleteRow"), () => this.deleteRow(r), avail.deleteRow);
+    add(tr("tableMenu.insertColLeft"), () => this.insertCol(c), avail.insertColLeft);
+    add(tr("tableMenu.insertColRight"), () => this.insertCol(c + 1), avail.insertColRight);
+    add(tr("tableMenu.deleteCol"), () => this.deleteCol(c), avail.deleteCol);
+    add(tr("tableMenu.alignLeft"), () => this.setAlign(c, "left"));
+    add(tr("tableMenu.alignCenter"), () => this.setAlign(c, "center"));
+    add(tr("tableMenu.alignRight"), () => this.setAlign(c, "right"));
     this.container.appendChild(m);
     this.menu = m;
   }
@@ -992,7 +994,7 @@ class TableEditWidget extends WidgetType {
     };
     showContextMenu(event.clientX, event.clientY, [
       {
-        label: "上方插入行",
+        label: tr("tableMenu.insertRowAbove"),
         disabled: !avail.insertRowAbove,
         run: () => {
           this.insertRow(r);
@@ -1000,7 +1002,7 @@ class TableEditWidget extends WidgetType {
         },
       },
       {
-        label: "下方插入行",
+        label: tr("tableMenu.insertRowBelow"),
         disabled: !avail.insertRowBelow,
         run: () => {
           this.insertRow(r + 1);
@@ -1008,7 +1010,7 @@ class TableEditWidget extends WidgetType {
         },
       },
       {
-        label: "删除本行",
+        label: tr("tableMenu.deleteRow"),
         disabled: !avail.deleteRow,
         run: () => {
           this.deleteRow(r);
@@ -1017,7 +1019,7 @@ class TableEditWidget extends WidgetType {
       },
       "sep",
       {
-        label: "左侧插入列",
+        label: tr("tableMenu.insertColLeft"),
         disabled: !avail.insertColLeft,
         run: () => {
           this.insertCol(c);
@@ -1025,7 +1027,7 @@ class TableEditWidget extends WidgetType {
         },
       },
       {
-        label: "右侧插入列",
+        label: tr("tableMenu.insertColRight"),
         disabled: !avail.insertColRight,
         run: () => {
           this.insertCol(c + 1);
@@ -1033,7 +1035,7 @@ class TableEditWidget extends WidgetType {
         },
       },
       {
-        label: "删除本列",
+        label: tr("tableMenu.deleteCol"),
         disabled: !avail.deleteCol,
         run: () => {
           this.deleteCol(c);
@@ -1042,7 +1044,7 @@ class TableEditWidget extends WidgetType {
       },
       "sep",
       {
-        label: "删除表格",
+        label: tr("tableMenu.deleteTable"),
         run: () => this.deleteWholeTable(),
       },
     ]);
@@ -1345,13 +1347,13 @@ class FenceLangWidget extends WidgetType {
     label.textContent = this.lang || "code";
     const copy = document.createElement("button");
     copy.type = "button";
-    copy.textContent = "复制";
+    copy.textContent = tr("editor.copy");
     copy.addEventListener("click", (e) => {
       e.stopPropagation();
       const text = view.state.doc.sliceString(this.contentFrom, this.contentTo);
       void navigator.clipboard.writeText(text).then(() => {
-        copy.textContent = "已复制";
-        window.setTimeout(() => (copy.textContent = "复制"), 1200);
+        copy.textContent = tr("editor.copied");
+        window.setTimeout(() => (copy.textContent = tr("editor.copy")), 1200);
       });
     });
     el.appendChild(label);

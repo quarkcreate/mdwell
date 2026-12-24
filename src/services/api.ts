@@ -8,6 +8,11 @@ export interface FileStamp {
   sha256: string;
 }
 
+export interface Warning {
+  code: string;
+  params: Record<string, unknown>;
+}
+
 export interface FilePayload {
   path: string;
   content: string;
@@ -16,7 +21,7 @@ export interface FilePayload {
   eol: Eol;
   stamp: FileStamp;
   size: number;
-  warnings: string[];
+  warnings: Warning[];
   /** 解码出现替换字符（有损），前端必须暂停自动保存并要求手动确认 */
   lossy: boolean;
 }
@@ -37,15 +42,10 @@ export interface WriteResult {
 }
 
 export interface AppErrorPayload {
-  kind:
-    | "io"
-    | "badPath"
-    | "unencodable"
-    | "emptyOverwrite"
-    | "conflict"
-    | "tooLarge"
-    | "other";
-  message: string;
+  kind: string;
+  /** 稳定错误码（由前端 i18n 渲染文案） */
+  code: string;
+  params: Record<string, unknown>;
 }
 
 export function isAppError(e: unknown): e is AppErrorPayload {
@@ -53,8 +53,9 @@ export function isAppError(e: unknown): e is AppErrorPayload {
     typeof e === "object" &&
     e !== null &&
     "kind" in e &&
-    "message" in e &&
-    typeof (e as AppErrorPayload).kind === "string"
+    "code" in e &&
+    typeof (e as AppErrorPayload).kind === "string" &&
+    typeof (e as AppErrorPayload).code === "string"
   );
 }
 

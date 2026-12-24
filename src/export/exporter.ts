@@ -5,12 +5,14 @@ import { writeExportFile } from "../services/api";
 import { isMac } from "../shortcuts";
 import { resolveExportImagePath } from "../paths";
 import { sanitizeExportDom } from "./sanitize";
+import { getLang, getLangDir } from "../i18n";
+import { UI_FONT_STACK, MONO_FONT_STACK } from "../fonts";
 
 const EXPORT_CSS = `
-body { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; max-width: 860px; margin: 32px auto; padding: 0 24px; line-height: 1.7; color: #1f2328; }
+body { font-family: ${UI_FONT_STACK}; max-width: 860px; margin: 32px auto; padding: 0 24px; line-height: 1.7; color: #1f2328; }
 h1,h2,h3,h4,h5,h6 { line-height: 1.35; margin: 1.2em 0 0.5em; }
 h1 { font-size: 1.9em; } h2 { font-size: 1.55em; } h3 { font-size: 1.3em; }
-code { font-family: Consolas, "Cascadia Mono", monospace; background: rgba(127,127,127,.13); padding: 1px 4px; border-radius: 4px; font-size: .92em; }
+code { font-family: ${MONO_FONT_STACK}; background: rgba(127,127,127,.13); padding: 1px 4px; border-radius: 4px; font-size: .92em; }
 pre { background: rgba(127,127,127,.08); padding: 12px 16px; border-radius: 6px; overflow-x: auto; }
 pre code { background: none; padding: 0; }
 blockquote { border-left: 3px solid #d0d7de; margin: 0; padding-left: 14px; color: #57606a; }
@@ -32,10 +34,10 @@ hr { border: none; border-top: 2px solid #d0d7de; margin: 20px 0; }
 // （导出的独立 HTML 仍使用上面的 EXPORT_CSS。）
 const PRINT_CSS = `
 @media print {
-  #print-root { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; color: #1f2328; line-height: 1.7; }
+  #print-root { font-family: ${UI_FONT_STACK}; color: #1f2328; line-height: 1.7; }
   #print-root h1, #print-root h2, #print-root h3, #print-root h4, #print-root h5, #print-root h6 { line-height: 1.35; margin: 1.2em 0 0.5em; }
   #print-root h1 { font-size: 1.9em; } #print-root h2 { font-size: 1.55em; } #print-root h3 { font-size: 1.3em; }
-  #print-root code { font-family: Consolas, "Cascadia Mono", monospace; background: rgba(127,127,127,.13); padding: 1px 4px; border-radius: 4px; font-size: .92em; }
+  #print-root code { font-family: ${MONO_FONT_STACK}; background: rgba(127,127,127,.13); padding: 1px 4px; border-radius: 4px; font-size: .92em; }
   #print-root pre { background: rgba(127,127,127,.08); padding: 12px 16px; border-radius: 6px; overflow-x: auto; }
   #print-root pre code { background: none; padding: 0; }
   #print-root blockquote { border-left: 3px solid #d0d7de; margin: 0; padding-left: 14px; color: #57606a; }
@@ -89,7 +91,7 @@ export async function buildExportHtml(source: string, title: string): Promise<st
   );
 
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${getLang()}" dir="${getLangDir()}">
 <head>
 <meta charset="utf-8">
 <title>${safeTitle}</title>

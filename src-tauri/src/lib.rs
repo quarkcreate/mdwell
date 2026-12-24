@@ -81,11 +81,55 @@ fn focus_main_window(app: &tauri::AppHandle) {
     }
 }
 
+/// 原生菜单文案（仅菜单这一层；其余界面文案由前端 i18n 提供）。
+#[cfg(target_os = "macos")]
+struct MenuLabels {
+    file: &'static str,
+    edit: &'static str,
+    window: &'static str,
+    close_tab: &'static str,
+    undo: &'static str,
+    redo: &'static str,
+    select_all: &'static str,
+    quit: &'static str,
+}
+
+#[cfg(target_os = "macos")]
+fn menu_labels(lang: &str) -> MenuLabels {
+    if lang.starts_with("zh") {
+        MenuLabels {
+            file: "文件",
+            edit: "编辑",
+            window: "窗口",
+            close_tab: "关闭标签",
+            undo: "撤销",
+            redo: "重做",
+            select_all: "全选",
+            quit: "退出 mdwell",
+        }
+    } else {
+        MenuLabels {
+            file: "File",
+            edit: "Edit",
+            window: "Window",
+            close_tab: "Close Tab",
+            undo: "Undo",
+            redo: "Redo",
+            select_all: "Select All",
+            quit: "Quit mdwell",
+        }
+    }
+}
+
 /// 构建 macOS 原生菜单：不使用 Tauri 默认菜单（默认的 close_window 会占用 ⌘W
 /// 并触发关窗/退出），改为把 ⌘W 绑定到自定义「关闭标签」菜单项，由前端处理。
 #[cfg(target_os = "macos")]
-fn build_macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+fn build_macos_menu(
+    app: &tauri::AppHandle,
+    lang: &str,
+) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+    let labels = menu_labels(lang);
 
     let pkg = app.package_info();
     let about = AboutMetadata {
@@ -110,7 +154,7 @@ fn build_macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<t
             &MenuItem::with_id(
                 app,
                 QUIT_MENU_ID,
-                "退出 mdwell",
+                labels.quit,
                 true,
                 Some("CmdOrCtrl+Q"),
             )?,
@@ -118,26 +162,26 @@ fn build_macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<t
     )?;
     let file_menu = Submenu::with_items(
         app,
-        "File",
+        labels.file,
         true,
         &[&MenuItem::with_id(
             app,
             CLOSE_TAB_MENU_ID,
-            "关闭标签",
+            labels.close_tab,
             true,
             Some("CmdOrCtrl+W"),
         )?],
     )?;
     let edit_menu = Submenu::with_items(
         app,
-        "Edit",
+        labels.edit,
         true,
         &[
-            &MenuItem::with_id(app, UNDO_MENU_ID, "撤销", true, Some("CmdOrCtrl+Z"))?,
+            &MenuItem::with_id(app, UNDO_MENU_ID, labels.undo, true, Some("CmdOrCtrl+Z"))?,
             &MenuItem::with_id(
                 app,
                 REDO_MENU_ID,
-                "重做",
+                labels.redo,
                 true,
                 Some("CmdOrCtrl+Shift+Z"),
             )?,
@@ -148,7 +192,7 @@ fn build_macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<t
             &MenuItem::with_id(
                 app,
                 SELECT_ALL_MENU_ID,
-                "全选",
+                labels.select_all,
                 true,
                 Some("CmdOrCtrl+A"),
             )?,
@@ -156,7 +200,7 @@ fn build_macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<t
     )?;
     let window_menu = Submenu::with_items(
         app,
-        "Window",
+        labels.window,
         true,
         &[
             &PredefinedMenuItem::minimize(app, None)?,
@@ -194,11 +238,27 @@ fn startup_file() -> Option<String> {
 
 /// 打印当前页面：macOS 走 WKWebView 原生打印（window.print 在 WKWebView 里不可靠）。
 #[tauri::command]
-fn print_page(app: tauri::AppHandle) -> Result<(), String> {
+fn print_page(app: tauri::AppHandle) -> Result<(), crate::error::AppError> {
     let win = app
         .get_webview_window("main")
-        .ok_or_else(|| "找不到主窗口".to_string())?;
-    win.print().map_err(|e| e.to_string())
+        .ok_or_else(|| crate::error::AppError::Other("noMainWindow".into()))?;
+    win.print()
+        .map_err(|e| crate::error::AppError::OtherDetail("printFailed".into(), e.to_string()))
+}
+
+/// 切换界面语言：前端调用后重建 macOS 原生菜单（系统菜单项随语言变化）。
+#[tauri::command]
+fn set_language(app: tauri::AppHandle, lang: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let menu = build_macos_menu(&app, &lang).map_err(|e| e.to_string())?;
+        app.set_menu(menu).map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (&app, &lang);
+    }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -245,13 +305,14 @@ pub fn run() {
             exit_app,
             startup_file,
             take_pending_files,
-            print_page
+            print_page,
+            set_language
         ]);
 
     // macOS：用自定义原生菜单替换默认菜单，避免 ⌘W 被 AppKit 的 close_window 抢走
     #[cfg(target_os = "macos")]
     let builder = builder
-        .menu(|app| build_macos_menu(app))
+        .menu(|app| build_macos_menu(app, "en"))
         .on_menu_event(|app, event| match event.id().0.as_str() {
             CLOSE_TAB_MENU_ID => {
                 let _ = app.emit("close-tab", ());

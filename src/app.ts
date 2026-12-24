@@ -10,6 +10,17 @@ import { createMainEditor, type MainEditor } from "./editor/editor";
 import * as cmd from "./editor/commands";
 import { focusTableWidgetSoon } from "./editor/tableFocus";
 import { canInsertImageNow } from "./editor/imageTarget";
+import {
+  formatNumber,
+  getLang,
+  LANG_META,
+  onLangChange,
+  setLang,
+  SUPPORTED_LANGS,
+  t as tr,
+  type Lang,
+} from "./i18n";
+import { errorText, warningText } from "./i18n/messages";
 import { createMenuBar, type MenuDef } from "./ui/menuBar";
 import { showContextMenu } from "./ui/contextMenu";
 import type { DocModel } from "./wasm/types";
@@ -117,44 +128,47 @@ export function renderApp(root: HTMLElement): void {
     <div class="app" id="app-root">
       <div class="menubar" id="menubar"></div>
       <div class="toolbar">
-        <button id="btn-undo" type="button" title="${formatShortcut("Ctrl+Z")}">↶ 上一步</button>
-        <button id="btn-redo" type="button" title="${formatShortcut("Ctrl+Shift+Z")}">↷ 下一步</button>
+        <button id="btn-undo" type="button" title="${formatShortcut("Ctrl+Z")}">${tr("toolbar.undo")}</button>
+        <button id="btn-redo" type="button" title="${formatShortcut("Ctrl+Shift+Z")}">${tr("toolbar.redo")}</button>
         <span class="toolbar-sep"></span>
-        <button id="btn-open" type="button" title="${formatShortcut("Ctrl+O")}">打开</button>
-        <button id="btn-save" type="button" title="${formatShortcut("Ctrl+S")}">保存</button>
-        <button id="btn-save-as" type="button" title="${formatShortcut("Ctrl+Shift+S")}">另存为</button>
+        <button id="btn-open" type="button" title="${formatShortcut("Ctrl+O")}">${tr("toolbar.open")}</button>
+        <button id="btn-save" type="button" title="${formatShortcut("Ctrl+S")}">${tr("toolbar.save")}</button>
+        <button id="btn-save-as" type="button" title="${formatShortcut("Ctrl+Shift+S")}">${tr("toolbar.saveAs")}</button>
         <span class="toolbar-sep"></span>
-        <button id="btn-open-folder" type="button">打开文件夹</button>
+        <button id="btn-open-folder" type="button">${tr("toolbar.openFolder")}</button>
         <span class="toolbar-sep"></span>
-        <button id="btn-export-html" type="button">导出 HTML</button>
-        <button id="btn-export-pdf" type="button">导出 PDF</button>
+        <button id="btn-export-html" type="button">${tr("toolbar.exportHtml")}</button>
+        <button id="btn-export-pdf" type="button">${tr("toolbar.exportPdf")}</button>
         <span class="toolbar-sep"></span>
-        <label class="tool-toggle"><input type="checkbox" id="opt-focus" /> 专注</label>
-        <label class="tool-toggle"><input type="checkbox" id="opt-typewriter" /> 打字机</label>
+        <label class="tool-toggle"><input type="checkbox" id="opt-focus" /> <span id="lbl-focus">${tr("toolbar.focus")}</span></label>
+        <label class="tool-toggle"><input type="checkbox" id="opt-typewriter" /> <span id="lbl-typewriter">${tr("toolbar.typewriter")}</span></label>
         <span class="toolbar-sep"></span>
-        <select id="recent-select" title="最近文件"><option value="">最近文件…</option></select>
-        <span id="doc-title" class="doc-title">未命名</span>
+        <select id="recent-select" title="${tr("toolbar.recent")}"><option value="">${tr("toolbar.recent")}</option></select>
+        <span id="doc-title" class="doc-title">${tr("common.untitled")}</span>
         <span id="status-msg" class="status-msg"></span>
       </div>
       <div class="tabbar" id="tabbar"></div>
       <div class="main-row">
         <aside class="sidebar" id="sidebar">
           <div class="sidebar-section">
-            <div class="sidebar-title">文件</div>
-            <div id="filetree" class="filetree">未打开文件夹</div>
+            <div class="sidebar-title" id="sidebar-files">${tr("sidebar.files")}</div>
+            <div id="filetree" class="filetree">${tr("sidebar.noFolder")}</div>
           </div>
           <div class="sidebar-section">
-            <div class="sidebar-title">大纲</div>
+            <div class="sidebar-title" id="sidebar-outline">${tr("sidebar.outline")}</div>
             <nav id="outline"></nav>
           </div>
         </aside>
         <div class="editor-host"></div>
       </div>
       <div class="statusbar">
-        <span id="status-left">未命名</span>
+        <span id="status-left">${tr("common.untitled")}</span>
         <span id="status-right"></span>
       </div>
     </div>`;
+
+  // 尽早把当前语言同步给 Rust，让 macOS 原生菜单按语言重建
+  void invoke("set_language", { lang: getLang() }).catch(() => undefined);
 
   const appRoot = root.querySelector<HTMLDivElement>("#app-root")!;
   const host = root.querySelector<HTMLDivElement>(".editor-host")!;
@@ -184,9 +198,9 @@ export function renderApp(root: HTMLElement): void {
   const refreshChrome = () => {
     const t = activeTab();
     if (!t) return;
-    const name = t.meta.path ? basename(t.meta.path) : "未命名";
+    const name = t.meta.path ? basename(t.meta.path) : tr("common.untitled");
     titleEl.textContent = `${t.meta.dirty ? "● " : ""}${name}`;
-    leftEl.textContent = `${t.meta.path ?? "未命名"} · ${t.meta.encoding}${t.meta.bom ? " (BOM)" : ""} · ${t.meta.eol.toUpperCase()}`;
+    leftEl.textContent = `${t.meta.path ?? tr("common.untitled")} · ${t.meta.encoding}${t.meta.bom ? " (BOM)" : ""} · ${t.meta.eol.toUpperCase()}`;
     document.title = `${t.meta.dirty ? "● " : ""}${name} — mdwell`;
   };
 
@@ -198,8 +212,8 @@ export function renderApp(root: HTMLElement): void {
       el.dataset.tabId = String(t.id);
       const label = document.createElement("span");
       label.className = "tab-label";
-      label.textContent = `${t.meta.dirty ? "● " : ""}${t.meta.path ? basename(t.meta.path) : "未命名"}`;
-      label.title = t.meta.path ?? "未命名";
+      label.textContent = `${t.meta.dirty ? "● " : ""}${t.meta.path ? basename(t.meta.path) : tr("common.untitled")}`;
+      label.title = t.meta.path ?? tr("common.untitled");
       label.addEventListener("click", () => activate(t.id));
       const close = document.createElement("button");
       close.type = "button";
@@ -217,12 +231,17 @@ export function renderApp(root: HTMLElement): void {
 
   const updateOutline = (model: DocModel) => {
     const s = model.stats;
-    rightEl.textContent = `${s.words} 字 · ${s.chars} 字符 · ${s.paragraphs} 段 · ${model.outline.length} 标题`;
+    rightEl.textContent = tr("sidebar.stats", {
+      words: formatNumber(s.words),
+      chars: formatNumber(s.chars),
+      paras: formatNumber(s.paragraphs),
+      headings: formatNumber(model.outline.length),
+    });
     outlineEl.innerHTML = "";
     for (const h of model.outline) {
       const a = document.createElement("a");
       a.className = `outline-item outline-h${h.level}`;
-      a.textContent = h.text || "（无标题）";
+      a.textContent = h.text || tr("common.noHeading");
       a.href = "#";
       a.addEventListener("click", (e) => {
         e.preventDefault();
@@ -258,7 +277,7 @@ export function renderApp(root: HTMLElement): void {
     refreshChrome();
     updateOutline(editor.getModel());
     refreshUndoButtons();
-    setMessage(t.meta.conflict ? "外部修改冲突：请重新打开文件" : "");
+    setMessage(t.meta.conflict ? tr("status.conflict") : "");
   };
 
   const newTab = (text = "", path: string | null = null, meta?: DocMeta): Tab => {
@@ -284,14 +303,16 @@ export function renderApp(root: HTMLElement): void {
   const pendingOpen: string[] = [];
   /** 关闭未保存标签的三态对话框：保存 / 不保存 / 取消。 */
   const askCloseChoice = async (name: string): Promise<"save" | "discard" | "cancel"> => {
+    const saveLabel = tr("common.save");
+    const dontSaveLabel = tr("common.dontSave");
     try {
-      const res = await message(`「${name}」有未保存的修改，关闭前要保存吗？`, {
-        title: "关闭标签",
+      const res = await message(tr("dialogs.closeTabMessage", { name }), {
+        title: tr("dialogs.closeTabTitle"),
         kind: "warning",
-        buttons: { yes: "保存", no: "不保存", cancel: "取消" },
+        buttons: { yes: saveLabel, no: dontSaveLabel, cancel: tr("common.cancel") },
       });
-      if (res === "保存") return "save";
-      if (res === "不保存") return "discard";
+      if (res === saveLabel) return "save";
+      if (res === dontSaveLabel) return "discard";
       return "cancel";
     } catch {
       return "cancel"; // 对话框不可用时保守处理：不关闭
@@ -316,7 +337,7 @@ export function renderApp(root: HTMLElement): void {
     if (idx0 < 0 || closingTabs.has(id)) return;
     const t = tabs[idx0];
     if (id === activeId && editor) editor.flushPendingEdits();
-    const name = t.meta.path ? basename(t.meta.path) : "未命名";
+    const name = t.meta.path ? basename(t.meta.path) : tr("common.untitled");
     if (t.meta.dirty) {
       // 弹窗前暂停自动保存：确认框停留期间不能把修改悄悄写盘
       if (t.saveTimer !== undefined) {
@@ -340,7 +361,7 @@ export function renderApp(root: HTMLElement): void {
           if (!tabs.includes(t)) return;
           if (t.meta.dirty) {
             // 保存期间又有新输入，不能直接丢弃
-            setMessage("保存期间又有新修改，已取消关闭");
+            setMessage(tr("status.closingCanceledNewEdit"));
             restoreAutosave(t);
             return;
           }
@@ -407,17 +428,18 @@ export function renderApp(root: HTMLElement): void {
       addRecent(payload.path);
       refreshRecent();
       if (payload.warnings.length > 0) {
-        setMessage(payload.warnings.join("；"));
+        const texts = payload.warnings.map((w) => warningText(w));
+        setMessage(texts.join("\n"));
         // 编码/换行提示不能只留在状态栏：用原生对话框明确告知
-        void message(payload.warnings.join("\n"), {
-          title: "打开文件提示",
+        void message(texts.join("\n"), {
+          title: tr("dialogs.openWarningsTitle"),
           kind: "warning",
         }).catch(() => undefined);
       } else {
         setMessage("");
       }
     } catch (err) {
-      setMessage(isAppError(err) ? `打开失败：${err.message}` : `打开失败：${String(err)}`);
+      setMessage(tr("status.openFailed", { message: errorText(err) }));
     }
   };
 
@@ -433,11 +455,12 @@ export function renderApp(root: HTMLElement): void {
 
   // 测试用故障注入：延迟/失败下一次保存（仅 dev 钩子可设置）
   const testFault = { delayMs: 0, failNext: false };
+  let lastSaveFailed = false;
   const writeWithFault = async (req: Parameters<typeof writeTextFile>[0]) => {
     if (testFault.delayMs > 0) await new Promise((r) => setTimeout(r, testFault.delayMs));
     if (testFault.failNext) {
       testFault.failNext = false;
-      throw { kind: "io", message: "注入的保存失败（测试）" };
+      throw { kind: "io", code: "saveTestFailure", params: {} };
     }
     return writeTextFile(req);
   };
@@ -472,11 +495,12 @@ export function renderApp(root: HTMLElement): void {
     allowUtf8Offer = true,
   ): Promise<boolean> => {
     const t = tab ?? activeTab();
+    lastSaveFailed = false;
     if (!t) return false;
     // 取文档内容前先同步回写表格防抖（⌘S 常发生在 350ms 防抖窗口内）
     if (t.id === activeId && editor) editor.flushPendingEdits();
     if (!(await acquireSave(t))) {
-      setMessage("正在自动保存，请稍后再试");
+      setMessage(tr("status.autoSavingWait"));
       return false;
     }
     try {
@@ -488,12 +512,12 @@ export function renderApp(root: HTMLElement): void {
       if (!t.meta.path || saveAs) {
         const target = await save({
           filters: [{ name: "Markdown", extensions: ["md"] }],
-          defaultPath: t.meta.path ?? "未命名.md",
+          defaultPath: t.meta.path ?? tr("common.untitledMd"),
         });
         if (!target) return false;
         if (target !== t.meta.path) {
           if (tabs.some((x) => x.id !== t.id && x.meta.path === target)) {
-            setMessage(`「${basename(target)}」已在另一标签打开，请先关闭或改用该标签`);
+            setMessage(tr("status.alreadyOpen", { name: basename(target) }));
             return false;
           }
           targetPath = target;
@@ -505,12 +529,14 @@ export function renderApp(root: HTMLElement): void {
       if (!targetPath) return false;
       const savePath = targetPath;
       if (t.meta.lossy) {
-        const ok = await confirm(
-          `「${basename(savePath)}」打开时有解码错误（内容含替换字符）。继续保存会以当前内容覆盖原文件。仍要保存吗？`,
-          { title: "编码提示", kind: "warning", okLabel: "保存", cancelLabel: "取消" },
-        );
+        const ok = await confirm(tr("dialogs.lossyMessage", { name: basename(savePath) }), {
+          title: tr("dialogs.lossyTitle"),
+          kind: "warning",
+          okLabel: tr("common.save"),
+          cancelLabel: tr("common.cancel"),
+        });
         if (!ok) {
-          setMessage("已取消保存：文件存在解码错误");
+          setMessage(tr("status.saveCanceledLossy"));
           return false;
         }
       }
@@ -542,12 +568,14 @@ export function renderApp(root: HTMLElement): void {
         if (!(isAppError(err) && err.kind === "emptyOverwrite")) throw err;
         // 手动保存空内容：必须用户确认后才允许清空磁盘文件。
         // 用 Tauri 原生对话框：macOS WKWebView 的 window.confirm 不可靠。
-        const ok = await confirm(
-          `「${basename(savePath)}」当前为空，保存会清空磁盘上的文件。确定保存吗？`,
-          { title: "保存确认", kind: "warning", okLabel: "保存", cancelLabel: "取消" },
-        );
+        const ok = await confirm(tr("dialogs.emptyMessage", { name: basename(savePath) }), {
+          title: tr("dialogs.emptyTitle"),
+          kind: "warning",
+          okLabel: tr("common.save"),
+          cancelLabel: tr("common.cancel"),
+        });
         if (!ok) {
-          setMessage("已取消保存：文档为空");
+          setMessage(tr("status.saveCanceledEmpty"));
           return false;
         }
         res = await write(true);
@@ -582,24 +610,25 @@ export function renderApp(root: HTMLElement): void {
       if (t.meta.path) addRecent(t.meta.path);
       refreshRecent();
       renderTabs();
-      setMessage(`已保存（${res.bytesWritten} 字节）`);
+      setMessage(tr("status.saved", { bytes: formatNumber(res.bytesWritten) }));
       return true;
     } catch (err) {
       if (isAppError(err)) {
         const hint =
           err.kind === "conflict"
-            ? "文件已被外部修改，保存已中止（请重新打开）"
+            ? tr("status.saveAbortedConflict")
             : err.kind === "unencodable"
-              ? `${err.message}`
-              : `保存失败：${err.message}`;
+              ? errorText(err)
+              : tr("status.saveFailed", { message: errorText(err) });
         setMessage(hint);
         if (err.kind === "unencodable" && allowUtf8Offer && !override) {
           // 保存锁在 finally 里释放；下一拍再弹「另存为 UTF-8」
           window.setTimeout(() => void offerUtf8Save(t), 0);
         }
       } else {
-        setMessage(`保存失败：${String(err)}`);
+        setMessage(tr("status.saveFailed", { message: errorText(err) }));
       }
+      lastSaveFailed = true;
       return false;
     } finally {
       releaseSave(t);
@@ -622,15 +651,12 @@ export function renderApp(root: HTMLElement): void {
     if (!tabs.includes(t) || exitFlowRunning) return;
     let ok = false;
     try {
-      ok = await confirm(
-        `当前编码 ${t.meta.encoding} 无法表示新增字符。是否另存为 UTF-8？`,
-        {
-          title: "编码提示",
-          kind: "warning",
-          okLabel: "另存为 UTF-8",
-          cancelLabel: "取消",
-        },
-      );
+      ok = await confirm(tr("dialogs.utf8Message", { encoding: t.meta.encoding }), {
+        title: tr("dialogs.utf8Title"),
+        kind: "warning",
+        okLabel: tr("dialogs.utf8Ok"),
+        cancelLabel: tr("common.cancel"),
+      });
     } catch {
       ok = false;
     }
@@ -647,7 +673,7 @@ export function renderApp(root: HTMLElement): void {
     if (t.id === activeId && editor) editor.flushPendingEdits(false);
     if (t.meta.lossy) {
       // 解码有损的文件绝不自动保存，避免把替换字符写回磁盘
-      if (t.id === activeId) setMessage("文件解码含替换字符，已暂停自动保存；请手动保存确认");
+      if (t.id === activeId) setMessage(tr("status.lossyPaused"));
       return;
     }
     if (t.saving) {
@@ -678,20 +704,24 @@ export function renderApp(root: HTMLElement): void {
       renderTabs();
       if (t.id === activeId) {
         refreshChrome();
-        setMessage("已自动保存");
+        setMessage(tr("status.autosaved"));
       }
     } catch (err) {
       if (isAppError(err) && err.kind === "conflict") {
         t.meta.conflict = true;
-        if (t.id === activeId) setMessage("文件已被外部修改，自动保存已暂停");
+        if (t.id === activeId) setMessage(tr("status.autosaveConflict"));
       } else if (isAppError(err) && err.kind === "emptyOverwrite") {
         // 空内容保护：自动保存绝不把非空文件截断；等用户手动保存时确认
         if (t.id === activeId) {
-          setMessage(`文档为空，已跳过自动保存（按 ${formatShortcut("Ctrl+S")} 可确认清空）`);
+          setMessage(tr("status.autosaveSkippedEmpty", { save: formatShortcut("Ctrl+S") }));
         }
       } else {
-        const msg = isAppError(err) ? err.message : String(err);
-        setMessage(`自动保存失败（${t.meta.path ? basename(t.meta.path) : "未命名"}）：${msg}`);
+        setMessage(
+          tr("status.autosaveFailed", {
+            name: t.meta.path ? basename(t.meta.path) : tr("common.untitled"),
+            message: errorText(err),
+          }),
+        );
       }
     } finally {
       releaseSave(t);
@@ -719,7 +749,7 @@ export function renderApp(root: HTMLElement): void {
         const entries = await listDirectory(dir);
         renderEntries(entries, list);
       } catch (err) {
-        setMessage(`读取目录失败：${String(err)}`);
+        setMessage(tr("status.readDirFailed", { message: errorText(err) }));
       }
     };
     if (wrap.open) void load();
@@ -731,7 +761,12 @@ export function renderApp(root: HTMLElement): void {
 
   const renderEntries = (entries: DirEntryInfo[], container: HTMLElement) => {
     const skip = new Set(["node_modules", ".git", "target", "target-wasm", "dist", "assets"]);
-    for (const e of entries) {
+    // 文件排序按当前语言排序规则（Intl.Collator），目录在前
+    const collator = new Intl.Collator(getLang());
+    const ordered = [...entries].sort((a, b) =>
+      a.isDir === b.isDir ? collator.compare(a.name, b.name) : a.isDir ? -1 : 1,
+    );
+    for (const e of ordered) {
       if (e.isDir) {
         if (skip.has(e.name)) continue;
         container.appendChild(buildDirNode(e.path, 1));
@@ -771,7 +806,7 @@ export function renderApp(root: HTMLElement): void {
   const captureImageTarget = (): ImageTarget | null => {
     const t = activeTab();
     if (!t?.meta.path) {
-      setMessage(`请先保存文档（${formatShortcut("Ctrl+S")}）再插入图片`);
+      setMessage(tr("status.needSaveForImage", { shortcut: formatShortcut("Ctrl+S") }));
       return null;
     }
     return { tabId: t.id, path: t.meta.path, pos: editor.view.state.selection.main.head };
@@ -783,7 +818,7 @@ export function renderApp(root: HTMLElement): void {
       !active ||
       !canInsertImageNow(target.tabId, target.path, active.id, active.meta.path)
     ) {
-      setMessage(`图片已保存（${text}），但目标标签已切换或关闭，未插入链接`);
+      setMessage(tr("status.imageSavedNotInserted", { path: text }));
       return false;
     }
     const at = Math.max(0, Math.min(target.pos, editor.view.state.doc.length));
@@ -811,10 +846,17 @@ export function renderApp(root: HTMLElement): void {
           arrayBufferToBase64(buf),
           file.name,
         );
-        if (!insertImageLinkAtTarget(target, `![图片](${saved.relativePath})`)) return;
-        setMessage(`已插入图片：${saved.relativePath}`);
+        if (
+          !insertImageLinkAtTarget(
+            target,
+            `![${tr("image.alt")}](${saved.relativePath})`,
+          )
+        ) {
+          return;
+        }
+        setMessage(tr("status.imageInserted", { path: saved.relativePath }));
       } catch (err) {
-        setMessage(`图片保存失败：${String(err)}`);
+        setMessage(tr("status.imageSaveFailed", { message: errorText(err) }));
       }
     })();
   };
@@ -825,38 +867,38 @@ export function renderApp(root: HTMLElement): void {
     if (!t) return;
     const target = await save({
       filters: [{ name: "HTML", extensions: ["html"] }],
-      defaultPath: `${t.meta.path ? t.meta.path.replace(/\.[^.]+$/, "") : "未命名"}.html`,
+      defaultPath: `${t.meta.path ? t.meta.path.replace(/\.[^.]+$/, "") : tr("common.untitled")}.html`,
     });
     if (!target) return;
     try {
       const n = await exportToHtmlFile(
         editor.getDoc(),
-        t.meta.path ? basename(t.meta.path) : "未命名",
+        t.meta.path ? basename(t.meta.path) : tr("common.untitled"),
         target,
       );
-      setMessage(`已导出 HTML（${n} 字节）`);
+      setMessage(tr("status.exportHtmlDone", { bytes: formatNumber(n) }));
     } catch (err) {
-      setMessage(`导出失败：${String(err)}`);
+      setMessage(tr("status.exportFailed", { message: errorText(err) }));
     }
   };
 
   const doExportPdf = async () => {
     const t = activeTab();
     if (!t) return;
-    setMessage("正在准备打印…");
+    setMessage(tr("status.printPreparing"));
     try {
       await printToPdf(
         editor.getDoc(),
-        t.meta.path ? basename(t.meta.path) : "未命名",
+        t.meta.path ? basename(t.meta.path) : tr("common.untitled"),
         t.meta.path,
       );
-      setMessage("已打开打印面板，请选择「存储为 PDF」");
+      setMessage(tr("status.printPanelOpened"));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setMessage(`打印失败：${msg}`);
+      const msg = errorText(err);
+      setMessage(tr("status.printFailed", { message: msg }));
       // 状态栏一行不够显眼：用原生对话框明确提示失败原因
-      void message(`导出 PDF 失败：${msg}`, {
-        title: "导出 PDF 失败",
+      void message(tr("status.pdfExportFailed", { message: msg }), {
+        title: tr("dialogs.pdfFailedTitle"),
         kind: "error",
       }).catch(() => undefined);
     }
@@ -906,14 +948,21 @@ export function renderApp(root: HTMLElement): void {
         for (const img of images) {
           try {
             const saved = await copyImageToAssets(target.path, img);
-            if (!insertImageLinkAtTarget(target, `![图片](${saved.relativePath})`)) return;
+            if (
+              !insertImageLinkAtTarget(
+                target,
+                `![${tr("image.alt")}](${saved.relativePath})`,
+              )
+            ) {
+              return;
+            }
           } catch (err) {
-            setMessage(`图片复制失败：${String(err)}`);
+            setMessage(tr("status.imageCopyFailed", { message: errorText(err) }));
           }
         }
       })();
     })
-    .catch((err) => setMessage(`拖放监听失败：${String(err)}`));
+    .catch((err) => setMessage(tr("status.dropListenFailed", { message: errorText(err) })));
 
   // ── 工具栏 ──
   undoBtn.onclick = () => {
@@ -940,7 +989,11 @@ export function renderApp(root: HTMLElement): void {
 
   const refreshRecent = () => {
     const list = loadRecent();
-    recentSel.innerHTML = `<option value="">最近文件…</option>`;
+    recentSel.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = tr("toolbar.recent");
+    recentSel.appendChild(placeholder);
     for (const p of list) {
       const opt = document.createElement("option");
       opt.value = p;
@@ -977,7 +1030,7 @@ export function renderApp(root: HTMLElement): void {
     const t = newTab();
     activate(t.id);
     editor.view.focus();
-    setMessage(`新建文档：输入内容后 ${formatShortcut("Ctrl+S")} 保存`);
+    setMessage(tr("status.newDoc", { save: formatShortcut("Ctrl+S") }));
   };
 
   const promptTableSize = (): Promise<{ cols: number; rows: number } | null> =>
@@ -985,7 +1038,7 @@ export function renderApp(root: HTMLElement): void {
       const box = document.createElement("div");
       box.className = "modal";
       const h = document.createElement("h3");
-      h.textContent = "插入表格";
+      h.textContent = tr("dialogs.tableTitle");
       const body = document.createElement("div");
       body.className = "modal-body size-row";
       const makeField = (labelText: string, value: number, min: number, max: number) => {
@@ -1002,16 +1055,16 @@ export function renderApp(root: HTMLElement): void {
         body.appendChild(label);
         return input;
       };
-      const colsInput = makeField("列数（1–10）", 2, 1, 10);
-      const rowsInput = makeField("行数（含表头，2–30）", 2, 2, 30);
+      const colsInput = makeField(tr("dialogs.tableCols"), 2, 1, 10);
+      const rowsInput = makeField(tr("dialogs.tableRows"), 2, 2, 30);
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const cancel = document.createElement("button");
       cancel.type = "button";
-      cancel.textContent = "取消";
+      cancel.textContent = tr("common.cancel");
       const ok = document.createElement("button");
       ok.type = "button";
-      ok.textContent = "插入";
+      ok.textContent = tr("common.insert");
       ok.className = "primary";
       actions.append(cancel, ok);
       box.append(h, body, actions);
@@ -1053,9 +1106,15 @@ export function renderApp(root: HTMLElement): void {
 
   const insertTableSized = (cols: number, rows: number) => {
     const size = clampTableSize(cols, rows);
-    const pos = cmd.insertBlockSnippet(editor.view, buildTableSnippet(size.cols, size.rows));
+    const pos = cmd.insertBlockSnippet(
+      editor.view,
+      buildTableSnippet(size.cols, size.rows, (i) => tr(`table.col${i + 1}`)),
+    );
     setMessage(
-      `已插入 ${size.rows} 行 × ${size.cols} 列表格：点击单元格编辑，右键可增删行列`,
+      tr("status.tableInserted", {
+        rows: formatNumber(size.rows),
+        cols: formatNumber(size.cols),
+      }),
     );
     focusTableWidgetSoon(editor.view, pos);
   };
@@ -1073,15 +1132,27 @@ export function renderApp(root: HTMLElement): void {
     const selected = await open({
       multiple: false,
       directory: false,
-      filters: [{ name: "图片", extensions: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"] }],
+      filters: [
+        {
+          name: tr("image.filter"),
+          extensions: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"],
+        },
+      ],
     });
     if (typeof selected !== "string") return;
     try {
       const saved = await copyImageToAssets(target.path, selected);
-      if (!insertImageLinkAtTarget(target, `![图片](${saved.relativePath})`)) return;
-      setMessage(`已插入图片：${saved.relativePath}`);
+      if (
+        !insertImageLinkAtTarget(
+          target,
+          `![${tr("image.alt")}](${saved.relativePath})`,
+        )
+      ) {
+        return;
+      }
+      setMessage(tr("status.imageInserted", { path: saved.relativePath }));
     } catch (err) {
-      setMessage(`图片插入失败：${String(err)}`);
+      setMessage(tr("status.imageInsertFailed", { message: errorText(err) }));
     }
   };
 
@@ -1097,13 +1168,13 @@ export function renderApp(root: HTMLElement): void {
       const selection = window.getSelection();
       const text = selection?.toString() ?? "";
       if (!text) {
-        setMessage("没有选中内容");
+        setMessage(tr("status.noSelection"));
         return;
       }
       try {
         await navigator.clipboard.writeText(text);
       } catch {
-        setMessage("复制失败：剪贴板不可用");
+        setMessage(tr("status.copyFailed"));
         return;
       }
       if (cut) {
@@ -1111,20 +1182,20 @@ export function renderApp(root: HTMLElement): void {
         // 触发单元格 input，让 setCell/markModified 同步到 rows
         cell.dispatchEvent(new Event("input", { bubbles: true }));
       }
-      setMessage(cut ? "已剪切" : "已复制");
+      setMessage(cut ? tr("status.cut") : tr("status.copied"));
       return;
     }
     const view = editor.view;
     const sel = view.state.selection.main;
     if (sel.empty) {
-      setMessage("没有选中内容");
+      setMessage(tr("status.noSelection"));
       return;
     }
     const text = view.state.sliceDoc(sel.from, sel.to);
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      setMessage("复制失败：剪贴板不可用");
+      setMessage(tr("status.copyFailed"));
       return;
     }
     if (cut) {
@@ -1135,7 +1206,7 @@ export function renderApp(root: HTMLElement): void {
       });
     }
     view.focus();
-    setMessage(cut ? "已剪切" : "已复制");
+    setMessage(cut ? tr("status.cut") : tr("status.copied"));
   };
 
   const pasteFromClipboard = async () => {
@@ -1149,16 +1220,16 @@ export function renderApp(root: HTMLElement): void {
       }
       editor.insertAtCursor(text);
     } catch {
-      setMessage(`剪贴板不可用，请用 ${formatShortcut("Ctrl+V")} 粘贴`);
+      setMessage(tr("status.pasteUnavailable", { shortcut: formatShortcut("Ctrl+V") }));
     }
   };
 
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setMessage("已复制");
+      setMessage(tr("status.copyPathDone"));
     } catch {
-      setMessage("复制失败");
+      setMessage(tr("status.copyPathFailed"));
     }
   };
 
@@ -1198,10 +1269,10 @@ export function renderApp(root: HTMLElement): void {
       actions.className = "modal-actions";
       const cancel = document.createElement("button");
       cancel.type = "button";
-      cancel.textContent = "取消";
+      cancel.textContent = tr("common.cancel");
       const ok = document.createElement("button");
       ok.type = "button";
-      ok.textContent = "确定";
+      ok.textContent = tr("common.confirm");
       ok.className = "primary";
       actions.append(cancel, ok);
       box.append(h, input, actions);
@@ -1248,7 +1319,7 @@ export function renderApp(root: HTMLElement): void {
     actions.className = "modal-actions";
     const ok = document.createElement("button");
     ok.type = "button";
-    ok.textContent = "关闭";
+    ok.textContent = tr("common.close");
     ok.className = "primary";
     actions.appendChild(ok);
     box.append(h, body, actions);
@@ -1258,19 +1329,19 @@ export function renderApp(root: HTMLElement): void {
   };
 
   const shortcutsHtml = formatShortcut(`<table>
-    <tr><td>新建文档 / 打开 / 保存 / 另存为</td><td>Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S</td></tr>
-    <tr><td>关闭标签</td><td>Ctrl+W</td></tr>
-    <tr><td>查找 / 替换</td><td>Ctrl+F / ${REPLACE_SHORTCUT}</td></tr>
-    <tr><td>加粗 / 斜体 / 删除线 / 行内代码</td><td>Ctrl+B / Ctrl+I / Ctrl+Shift+X / ${INLINE_CODE_SHORTCUT}</td></tr>
-    <tr><td>链接</td><td>Ctrl+K</td></tr>
-    <tr><td>标题 1–6 / 正文</td><td>Ctrl+1…6 / Ctrl+0</td></tr>
-    <tr><td>引用</td><td>${QUOTE_SHORTCUT}</td></tr>
-    <tr><td>代码块 / 表格</td><td>Ctrl+Shift+K / Ctrl+Shift+T</td></tr>
-    <tr><td>源码模式</td><td>Ctrl+/</td></tr>
-    <tr><td>撤销 / 重做</td><td>Ctrl+Z / Ctrl+Shift+Z</td></tr>
+    <tr><td>${tr("shortcuts.newOpenSave")}</td><td>Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S</td></tr>
+    <tr><td>${tr("shortcuts.closeTab")}</td><td>Ctrl+W</td></tr>
+    <tr><td>${tr("shortcuts.findReplace")}</td><td>Ctrl+F / ${REPLACE_SHORTCUT}</td></tr>
+    <tr><td>${tr("shortcuts.inlineFormat")}</td><td>Ctrl+B / Ctrl+I / Ctrl+Shift+X / ${INLINE_CODE_SHORTCUT}</td></tr>
+    <tr><td>${tr("shortcuts.link")}</td><td>Ctrl+K</td></tr>
+    <tr><td>${tr("shortcuts.headings")}</td><td>Ctrl+1…6 / Ctrl+0</td></tr>
+    <tr><td>${tr("shortcuts.quote")}</td><td>${QUOTE_SHORTCUT}</td></tr>
+    <tr><td>${tr("shortcuts.codeTable")}</td><td>Ctrl+Shift+K / Ctrl+Shift+T</td></tr>
+    <tr><td>${tr("shortcuts.sourceMode")}</td><td>Ctrl+/</td></tr>
+    <tr><td>${tr("shortcuts.undoRedo")}</td><td>Ctrl+Z / Ctrl+Shift+Z</td></tr>
   </table>`);
 
-  const showShortcuts = () => showInfo("快捷键", shortcutsHtml);
+  const showShortcuts = () => showInfo(tr("shortcuts.title"), shortcutsHtml);
 
   const showAbout = async () => {
     let version = "0.1.3";
@@ -1280,10 +1351,10 @@ export function renderApp(root: HTMLElement): void {
       /* 浏览器调试环境无 Tauri API 时用回退值 */
     }
     showInfo(
-      "关于 mdwell",
+      tr("about.title"),
       `<p><strong>mdwell</strong> v${version}</p>
-       <p>Rust + Tauri 2 + CodeMirror 6 的轻量 Markdown 编辑器。</p>
-       <p>原始 Markdown 是唯一数据源；所见即所得只影响显示，保存写回原编码。</p>`,
+       <p>${tr("about.description")}</p>
+       <p>${tr("about.data")}</p>`,
     );
   };
 
@@ -1294,19 +1365,23 @@ export function renderApp(root: HTMLElement): void {
   };
 
   const doNewFileIn = async (dir: string) => {
-    const name = await promptText("新建 Markdown 文件", "未命名.md", "输入文件名");
+    const name = await promptText(
+      tr("dialogs.newFileTitle"),
+      tr("common.untitledMd"),
+      tr("dialogs.newFilePlaceholder"),
+    );
     if (name === null) return;
     const trimmed = name.trim();
     if (!trimmed) return;
     if (/[\\/:*?"<>|]/.test(trimmed)) {
-      setMessage("文件名包含非法字符");
+      setMessage(tr("status.invalidFileName"));
       return;
     }
     const fileName = /\.(md|markdown|txt)$/i.test(trimmed) ? trimmed : `${trimmed}.md`;
     const full = joinPath(dir, fileName, detectSep(dir));
     try {
       if (await pathExists(full)) {
-        setMessage(`文件已存在：${fileName}`);
+        setMessage(tr("status.newFileExists", { name: fileName }));
         return;
       }
       await writeTextFile({
@@ -1319,10 +1394,10 @@ export function renderApp(root: HTMLElement): void {
         allowEmpty: true,
       });
       await openPath(full);
-      setMessage(`已新建：${fileName}`);
+      setMessage(tr("status.newFileCreated", { name: fileName }));
       refreshTree();
     } catch (err) {
-      setMessage(`新建失败：${String(err)}`);
+      setMessage(tr("status.newFileFailed", { message: errorText(err) }));
     }
   };
 
@@ -1337,7 +1412,7 @@ export function renderApp(root: HTMLElement): void {
         if (!tabs.includes(t)) continue;
         if (exitFlowRunning) break;
         if (closingTabs.has(t.id)) continue;
-        const name = t.meta.path ? basename(t.meta.path) : "未命名";
+        const name = t.meta.path ? basename(t.meta.path) : tr("common.untitled");
         if (t.meta.dirty) {
           // 弹窗前暂停自动保存，取消关闭时再恢复
           if (t.saveTimer !== undefined) {
@@ -1347,11 +1422,11 @@ export function renderApp(root: HTMLElement): void {
           let ok = false;
           closingTabs.add(t.id);
           try {
-            ok = await confirm(`「${name}」有未保存修改，确定关闭？`, {
-              title: "关闭其他标签",
+            ok = await confirm(tr("dialogs.closeOtherMessage", { name }), {
+              title: tr("dialogs.closeOtherTitle"),
               kind: "warning",
-              okLabel: "关闭",
-              cancelLabel: "取消",
+              okLabel: tr("common.close"),
+              cancelLabel: tr("common.cancel"),
             });
           } catch {
             ok = false;
@@ -1390,21 +1465,21 @@ export function renderApp(root: HTMLElement): void {
       const box = document.createElement("div");
       box.className = "modal";
       const h = document.createElement("h3");
-      h.textContent = "未保存的修改";
+      h.textContent = tr("dialogs.exitTitle");
       const p = document.createElement("p");
       p.className = "modal-body";
-      p.textContent = `「${name}」有未保存的修改。关闭前要保存吗？`;
+      p.textContent = tr("dialogs.exitMessage", { name });
       const actions = document.createElement("div");
       actions.className = "modal-actions exit-actions";
       const cancel = document.createElement("button");
       cancel.type = "button";
-      cancel.textContent = "取消";
+      cancel.textContent = tr("common.cancel");
       const discard = document.createElement("button");
       discard.type = "button";
-      discard.textContent = "不保存";
+      discard.textContent = tr("common.dontSave");
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
-      saveBtn.textContent = "保存";
+      saveBtn.textContent = tr("common.save");
       saveBtn.className = "primary";
       actions.append(cancel, discard, saveBtn);
       box.append(h, p, actions);
@@ -1462,7 +1537,7 @@ export function renderApp(root: HTMLElement): void {
         // 等待确认期间标签可能已被关闭
         if (!tabs.includes(t)) continue;
         if (!t.meta.dirty) continue;
-        const name = t.meta.path ? basename(t.meta.path) : "未命名";
+        const name = t.meta.path ? basename(t.meta.path) : tr("common.untitled");
         if (t.id !== activeId) activate(t.id, true);
         const choice = await confirmExit(name);
         if (choice === "cancel") return;
@@ -1477,8 +1552,8 @@ export function renderApp(root: HTMLElement): void {
         }
         if (!(await saveTabFully(t))) {
           // 不覆盖 doSave 给出的具体失败原因
-          if (!(msgEl.textContent ?? "").includes("失败")) {
-            setMessage("退出已取消：仍有未保存的修改");
+          if (!lastSaveFailed) {
+            setMessage(tr("status.exitCanceled"));
           }
           return;
         }
@@ -1488,7 +1563,7 @@ export function renderApp(root: HTMLElement): void {
       if (editor) editor.flushPendingEdits();
       const leftover = tabs.filter((t) => t.meta.dirty && !discarded.has(t.id));
       if (leftover.length > 0) {
-        setMessage("退出已取消：仍有未保存的修改");
+        setMessage(tr("status.exitCanceled"));
         return;
       }
       await (isMac ? invoke("exit_app") : getCurrentWindow().destroy());
@@ -1510,22 +1585,22 @@ export function renderApp(root: HTMLElement): void {
     }
   };
 
-  const menus: MenuDef[] = [
+  const buildMenus = (): MenuDef[] => [
     {
-      label: "文件",
+      label: tr("menu.file"),
       items: [
-        { label: "新建", shortcut: "Ctrl+N", run: doNewDoc },
-        { label: "打开…", shortcut: "Ctrl+O", run: doOpen },
-        { label: "打开文件夹…", run: doOpenFolder },
+        { label: tr("menu.new"), shortcut: "Ctrl+N", run: doNewDoc },
+        { label: tr("menu.open"), shortcut: "Ctrl+O", run: doOpen },
+        { label: tr("menu.openFolder"), run: doOpenFolder },
         "sep",
-        { label: "保存", shortcut: "Ctrl+S", run: () => doSave(false) },
-        { label: "另存为…", shortcut: "Ctrl+Shift+S", run: () => doSave(true) },
+        { label: tr("menu.save"), shortcut: "Ctrl+S", run: () => doSave(false) },
+        { label: tr("menu.saveAs"), shortcut: "Ctrl+Shift+S", run: () => doSave(true) },
         "sep",
-        { label: "导出 HTML…", run: doExportHtml },
-        { label: "导出 PDF（打印）…", run: doExportPdf },
+        { label: tr("menu.exportHtml"), run: doExportHtml },
+        { label: tr("menu.exportPdf"), run: doExportPdf },
         "sep",
         {
-          label: "关闭标签",
+          label: tr("menu.closeTab"),
           shortcut: "Ctrl+W",
           run: () => {
             const t = activeTab();
@@ -1533,65 +1608,65 @@ export function renderApp(root: HTMLElement): void {
           },
         },
         {
-          label: "退出",
+          label: tr("menu.quit"),
           run: requestExit,
         },
       ],
     },
     {
-      label: "编辑",
+      label: tr("menu.edit"),
       items: [
-        { label: "撤销", shortcut: "Ctrl+Z", run: () => void cmd.undo(editor.view) },
-        { label: "重做", shortcut: "Ctrl+Shift+Z", run: () => void cmd.redo(editor.view) },
+        { label: tr("menu.undo"), shortcut: "Ctrl+Z", run: () => void cmd.undo(editor.view) },
+        { label: tr("menu.redo"), shortcut: "Ctrl+Shift+Z", run: () => void cmd.redo(editor.view) },
         "sep",
-        { label: "剪切", shortcut: "Ctrl+X", run: () => void copyOrCut(true) },
-        { label: "复制", shortcut: "Ctrl+C", run: () => void copyOrCut(false) },
-        { label: "粘贴", shortcut: "Ctrl+V", run: pasteFromClipboard },
+        { label: tr("menu.cut"), shortcut: "Ctrl+X", run: () => void copyOrCut(true) },
+        { label: tr("menu.copy"), shortcut: "Ctrl+C", run: () => void copyOrCut(false) },
+        { label: tr("menu.paste"), shortcut: "Ctrl+V", run: pasteFromClipboard },
         "sep",
-        { label: "查找…", shortcut: "Ctrl+F", run: () => cmd.openFind(editor.view) },
-        { label: "替换…", shortcut: REPLACE_SHORTCUT, run: () => cmd.openFind(editor.view) },
+        { label: tr("menu.find"), shortcut: "Ctrl+F", run: () => cmd.openFind(editor.view) },
+        { label: tr("menu.replace"), shortcut: REPLACE_SHORTCUT, run: () => cmd.openFind(editor.view) },
         "sep",
-        { label: "全选", shortcut: "Ctrl+A", run: () => void cmd.selectAll(editor.view) },
+        { label: tr("menu.selectAll"), shortcut: "Ctrl+A", run: () => void cmd.selectAll(editor.view) },
       ],
     },
     {
-      label: "段落",
+      label: tr("menu.paragraph"),
       items: [
         ...[1, 2, 3, 4, 5, 6].map((n) => ({
-          label: `标题 ${n}`,
+          label: tr("menu.heading", { n }),
           shortcut: `Ctrl+${n}`,
           run: () => cmd.setHeading(editor.view, n),
         })),
-        { label: "正文", shortcut: "Ctrl+0", run: () => cmd.setHeading(editor.view, 0) },
+        { label: tr("menu.body"), shortcut: "Ctrl+0", run: () => cmd.setHeading(editor.view, 0) },
         "sep",
-        { label: "引用", shortcut: QUOTE_SHORTCUT, run: () => cmd.toggleQuote(editor.view) },
-        { label: "无序列表", run: () => cmd.toggleList(editor.view, "-") },
-        { label: "有序列表", run: () => cmd.toggleList(editor.view, "1.") },
-        { label: "任务列表", run: () => cmd.toggleList(editor.view, "- [ ]") },
+        { label: tr("menu.quote"), shortcut: QUOTE_SHORTCUT, run: () => cmd.toggleQuote(editor.view) },
+        { label: tr("menu.bulletList"), run: () => cmd.toggleList(editor.view, "-") },
+        { label: tr("menu.orderedList"), run: () => cmd.toggleList(editor.view, "1.") },
+        { label: tr("menu.taskList"), run: () => cmd.toggleList(editor.view, "- [ ]") },
         "sep",
-        { label: "代码块", shortcut: "Ctrl+Shift+K", run: () => cmd.insertCodeBlock(editor.view) },
-        { label: "表格", shortcut: "Ctrl+Shift+T", run: doInsertTable },
-        { label: "数学公式块", run: () => cmd.insertMathBlock(editor.view) },
-        { label: "分割线", run: () => cmd.insertHr(editor.view) },
+        { label: tr("menu.codeBlock"), shortcut: "Ctrl+Shift+K", run: () => cmd.insertCodeBlock(editor.view) },
+        { label: tr("menu.table"), shortcut: "Ctrl+Shift+T", run: doInsertTable },
+        { label: tr("menu.mathBlock"), run: () => cmd.insertMathBlock(editor.view) },
+        { label: tr("menu.hr"), run: () => cmd.insertHr(editor.view) },
       ],
     },
     {
-      label: "格式",
+      label: tr("menu.format"),
       items: [
-        { label: "加粗", shortcut: "Ctrl+B", run: () => cmd.wrapSelection(editor.view, "**", "**") },
-        { label: "斜体", shortcut: "Ctrl+I", run: () => cmd.wrapSelection(editor.view, "*", "*") },
-        { label: "删除线", shortcut: "Ctrl+Shift+X", run: () => cmd.wrapSelection(editor.view, "~~", "~~") },
-        { label: "行内代码", shortcut: INLINE_CODE_SHORTCUT, run: () => cmd.wrapSelection(editor.view, "`", "`") },
+        { label: tr("menu.bold"), shortcut: "Ctrl+B", run: () => cmd.wrapSelection(editor.view, "**", "**") },
+        { label: tr("menu.italic"), shortcut: "Ctrl+I", run: () => cmd.wrapSelection(editor.view, "*", "*") },
+        { label: tr("menu.strikethrough"), shortcut: "Ctrl+Shift+X", run: () => cmd.wrapSelection(editor.view, "~~", "~~") },
+        { label: tr("menu.inlineCode"), shortcut: INLINE_CODE_SHORTCUT, run: () => cmd.wrapSelection(editor.view, "`", "`") },
         "sep",
-        { label: "链接", shortcut: "Ctrl+K", run: () => cmd.insertLink(editor.view) },
-        { label: "图片…", run: doInsertImage },
+        { label: tr("menu.link"), shortcut: "Ctrl+K", run: () => cmd.insertLink(editor.view) },
+        { label: tr("menu.image"), run: doInsertImage },
       ],
     },
     {
-      label: "视图",
+      label: tr("menu.view"),
       items: [
         {
-          label: "源码模式",
+          label: tr("menu.sourceMode"),
           shortcut: "Ctrl+/",
           checked: () => editor.isSourceMode(),
           run: () => {
@@ -1599,21 +1674,85 @@ export function renderApp(root: HTMLElement): void {
           },
         },
         "sep",
-        { label: "专注模式", checked: () => focusCb.checked, run: toggleFocus },
-        { label: "打字机模式", checked: () => twCb.checked, run: toggleTypewriter },
+        { label: tr("menu.focusMode"), checked: () => focusCb.checked, run: toggleFocus },
+        { label: tr("menu.typewriterMode"), checked: () => twCb.checked, run: toggleTypewriter },
         "sep",
-        { label: "显示侧栏", checked: () => sidebarVisible, run: toggleSidebar },
+        { label: tr("menu.toggleSidebar"), checked: () => sidebarVisible, run: toggleSidebar },
+        "sep",
+        { label: tr("menu.language"), run: (_anchor, rect) => openLanguageMenu(rect) },
       ],
     },
     {
-      label: "帮助",
+      label: tr("menu.help"),
       items: [
-        { label: "快捷键…", run: showShortcuts },
-        { label: "关于 mdwell…", run: showAbout },
+        { label: tr("menu.shortcuts"), run: showShortcuts },
+        { label: tr("menu.about"), run: showAbout },
       ],
     },
   ];
-  createMenuBar(root.querySelector<HTMLElement>("#menubar")!, menus);
+  const menubarEl = root.querySelector<HTMLElement>("#menubar")!;
+  const refreshMenus = () => createMenuBar(menubarEl, buildMenus());
+  refreshMenus();
+
+  const switchLanguage = (lang: Lang): void => {
+    setLang(lang);
+  };
+
+  const openLanguageMenu = (rect?: DOMRect): void => {
+    showContextMenu(
+      rect ? rect.right - 8 : Math.round(window.innerWidth / 2),
+      rect ? rect.top : 80,
+      SUPPORTED_LANGS.map((id) => ({
+        label: tr(LANG_META[id].nativeKey),
+        checked: getLang() === id,
+        run: () => switchLanguage(id),
+      })),
+    );
+  };
+
+  const refreshStaticLabels = (): void => {
+    undoBtn.textContent = tr("toolbar.undo");
+    undoBtn.title = formatShortcut("Ctrl+Z");
+    redoBtn.textContent = tr("toolbar.redo");
+    redoBtn.title = formatShortcut("Ctrl+Shift+Z");
+    const setLabel = (selector: string, text: string) => {
+      const el = root.querySelector<HTMLElement>(selector);
+      if (el) el.textContent = text;
+    };
+    const setTitle = (selector: string, title: string) => {
+      const el = root.querySelector<HTMLElement>(selector);
+      if (el) el.title = title;
+    };
+    setLabel("#btn-open", tr("toolbar.open"));
+    setTitle("#btn-open", formatShortcut("Ctrl+O"));
+    setLabel("#btn-save", tr("toolbar.save"));
+    setTitle("#btn-save", formatShortcut("Ctrl+S"));
+    setLabel("#btn-save-as", tr("toolbar.saveAs"));
+    setTitle("#btn-save-as", formatShortcut("Ctrl+Shift+S"));
+    setLabel("#btn-open-folder", tr("toolbar.openFolder"));
+    setLabel("#btn-export-html", tr("toolbar.exportHtml"));
+    setLabel("#btn-export-pdf", tr("toolbar.exportPdf"));
+    setLabel("#lbl-focus", tr("toolbar.focus"));
+    setLabel("#lbl-typewriter", tr("toolbar.typewriter"));
+    setLabel("#sidebar-files", tr("sidebar.files"));
+    setLabel("#sidebar-outline", tr("sidebar.outline"));
+    if (!folderRoot) setLabel("#filetree", tr("sidebar.noFolder"));
+    recentSel.title = tr("toolbar.recent");
+    refreshRecent();
+    if (folderRoot) refreshTree();
+    if (activeTab()) refreshChrome();
+    // 表格 widget 的 title/菜单文案在 DOM 里，重建一次预览装饰让它们换语言
+    if (editor && activeTab()) editor.setDocPath(activeTab()?.meta.path ?? null);
+  };
+
+  onLangChange(() => {
+    refreshStaticLabels();
+    refreshMenus();
+    refreshChrome();
+    renderTabs();
+    if (editor && activeTab()) updateOutline(editor.getModel());
+    void invoke("set_language", { lang: getLang() }).catch(() => undefined);
+  });
 
   // 原生关闭（标题栏 X / Alt+F4）与菜单退出统一走保存确认
   void getCurrentWindow()
@@ -1698,31 +1837,31 @@ export function renderApp(root: HTMLElement): void {
       /* 坐标不在文档上时保持当前选区 */
     }
     showContextMenu(e.clientX, e.clientY, [
-      { label: "撤销", shortcut: "Ctrl+Z", run: () => void cmd.undo(editor.view) },
-      { label: "重做", shortcut: "Ctrl+Shift+Z", run: () => void cmd.redo(editor.view) },
+      { label: tr("menu.undo"), shortcut: "Ctrl+Z", run: () => void cmd.undo(editor.view) },
+      { label: tr("menu.redo"), shortcut: "Ctrl+Shift+Z", run: () => void cmd.redo(editor.view) },
       "sep",
-      { label: "剪切", shortcut: "Ctrl+X", run: () => void copyOrCut(true) },
-      { label: "复制", shortcut: "Ctrl+C", run: () => void copyOrCut(false) },
-      { label: "粘贴", shortcut: "Ctrl+V", run: pasteFromClipboard },
+      { label: tr("menu.cut"), shortcut: "Ctrl+X", run: () => void copyOrCut(true) },
+      { label: tr("menu.copy"), shortcut: "Ctrl+C", run: () => void copyOrCut(false) },
+      { label: tr("menu.paste"), shortcut: "Ctrl+V", run: pasteFromClipboard },
       "sep",
-      { label: "插入表格", shortcut: "Ctrl+Shift+T", run: doInsertTable },
-      { label: "插入图片…", run: doInsertImage },
-      { label: "插入链接", shortcut: "Ctrl+K", run: () => cmd.insertLink(editor.view) },
+      { label: tr("context.insertTable"), shortcut: "Ctrl+Shift+T", run: doInsertTable },
+      { label: tr("context.insertImage"), run: doInsertImage },
+      { label: tr("context.insertLink"), shortcut: "Ctrl+K", run: () => cmd.insertLink(editor.view) },
       "sep",
-      { label: "加粗", shortcut: "Ctrl+B", run: () => cmd.wrapSelection(editor.view, "**", "**") },
-      { label: "斜体", shortcut: "Ctrl+I", run: () => cmd.wrapSelection(editor.view, "*", "*") },
-      { label: "删除线", shortcut: "Ctrl+Shift+X", run: () => cmd.wrapSelection(editor.view, "~~", "~~") },
-      { label: "行内代码", shortcut: INLINE_CODE_SHORTCUT, run: () => cmd.wrapSelection(editor.view, "`", "`") },
+      { label: tr("menu.bold"), shortcut: "Ctrl+B", run: () => cmd.wrapSelection(editor.view, "**", "**") },
+      { label: tr("menu.italic"), shortcut: "Ctrl+I", run: () => cmd.wrapSelection(editor.view, "*", "*") },
+      { label: tr("menu.strikethrough"), shortcut: "Ctrl+Shift+X", run: () => cmd.wrapSelection(editor.view, "~~", "~~") },
+      { label: tr("menu.inlineCode"), shortcut: INLINE_CODE_SHORTCUT, run: () => cmd.wrapSelection(editor.view, "`", "`") },
       "sep",
-      { label: "标题 1", shortcut: "Ctrl+1", run: () => cmd.setHeading(editor.view, 1) },
-      { label: "正文", shortcut: "Ctrl+0", run: () => cmd.setHeading(editor.view, 0) },
-      { label: "引用", run: () => cmd.toggleQuote(editor.view) },
-      { label: "无序列表", run: () => cmd.toggleList(editor.view, "-") },
-      { label: "有序列表", run: () => cmd.toggleList(editor.view, "1.") },
-      { label: "代码块", run: () => cmd.insertCodeBlock(editor.view) },
+      { label: tr("context.heading1"), shortcut: "Ctrl+1", run: () => cmd.setHeading(editor.view, 1) },
+      { label: tr("menu.body"), shortcut: "Ctrl+0", run: () => cmd.setHeading(editor.view, 0) },
+      { label: tr("menu.quote"), run: () => cmd.toggleQuote(editor.view) },
+      { label: tr("menu.bulletList"), run: () => cmd.toggleList(editor.view, "-") },
+      { label: tr("menu.orderedList"), run: () => cmd.toggleList(editor.view, "1.") },
+      { label: tr("menu.codeBlock"), run: () => cmd.insertCodeBlock(editor.view) },
       "sep",
       {
-        label: "源码模式",
+        label: tr("menu.sourceMode"),
         shortcut: "Ctrl+/",
         checked: () => editor.isSourceMode(),
         run: () => {
@@ -1740,10 +1879,10 @@ export function renderApp(root: HTMLElement): void {
     const id = Number(tabEl.dataset.tabId);
     const t = tabs.find((x) => x.id === id);
     showContextMenu(e.clientX, e.clientY, [
-      { label: "关闭", shortcut: "Ctrl+W", run: () => closeTab(id) },
-      { label: "关闭其他", run: () => closeOtherTabs(id) },
+      { label: tr("context.tabClose"), shortcut: "Ctrl+W", run: () => closeTab(id) },
+      { label: tr("context.closeOthers"), run: () => closeOtherTabs(id) },
       {
-        label: "复制文件路径",
+        label: tr("context.copyFilePath"),
         disabled: !t?.meta.path,
         run: () => {
           if (t?.meta.path) void copyText(t.meta.path);
@@ -1762,15 +1901,15 @@ export function renderApp(root: HTMLElement): void {
     if (fileLink) {
       const p = fileLink.title;
       showContextMenu(e.clientX, e.clientY, [
-        { label: "打开", run: () => void openPath(p) },
-        { label: "复制路径", run: () => void copyText(p) },
+        { label: tr("context.open"), run: () => void openPath(p) },
+        { label: tr("context.copyPath"), run: () => void copyText(p) },
       ]);
       return;
     }
     const dir = dirWrap?.querySelector("summary")?.title || folderRoot || "";
     showContextMenu(e.clientX, e.clientY, [
-      { label: "新建 Markdown 文件…", run: () => void doNewFileIn(dir) },
-      { label: "刷新", run: refreshTree },
+      { label: tr("context.newMdFile"), run: () => void doNewFileIn(dir) },
+      { label: tr("context.refresh"), run: refreshTree },
     ]);
   });
 
@@ -1814,7 +1953,13 @@ export function renderApp(root: HTMLElement): void {
   const first = newTab();
   activeId = -1;
   activate(first.id);
-  setMessage(formatShortcut("就绪：Ctrl+O 打开，Ctrl+S 保存，Ctrl+/ 源码模式"));
+  setMessage(
+    tr("status.ready", {
+      open: formatShortcut("Ctrl+O"),
+      save: formatShortcut("Ctrl+S"),
+      source: formatShortcut("Ctrl+/"),
+    }),
+  );
   editor.view.focus();
   refreshUndoButtons();
 
@@ -1872,7 +2017,7 @@ export function renderApp(root: HTMLElement): void {
       },
       insertImageFromPath: async (sourcePath: string) => {
         const saved = await copyImageToAssets(activeTab()?.meta.path ?? null, sourcePath);
-        editor.insertAtCursor(`![图片](${saved.relativePath})`);
+        editor.insertAtCursor(`![${tr("image.alt")}](${saved.relativePath})`);
         return saved.relativePath;
       },
       activateTab: (id: number) => activate(id),
@@ -1884,7 +2029,7 @@ export function renderApp(root: HTMLElement): void {
         editor.view.dispatch({ selection: { anchor: from, head: to } }),
       exportHtmlPreview: async () => {
         const { buildExportHtml } = await import("./export/exporter");
-        return buildExportHtml(editor.getDoc(), "预览");
+        return buildExportHtml(editor.getDoc(), tr("common.preview"));
       },
       undo: () => void cmd.undo(editor.view),
       redo: () => void cmd.redo(editor.view),
@@ -1898,7 +2043,7 @@ export function renderApp(root: HTMLElement): void {
         const t = activeTab();
         return exportToHtmlFile(
           editor.getDoc(),
-          t?.meta.path ? basename(t.meta.path) : "未命名",
+          t?.meta.path ? basename(t.meta.path) : tr("common.untitled"),
           path,
         );
       },

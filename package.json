@@ -11,7 +11,8 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "build:mac": "tauri build --target universal-apple-darwin",
-    "update:mac": "bash scripts/update-mac.sh"
+    "update:mac": "bash scripts/update-mac.sh",
+    "i18n:check": "node scripts/i18n-check.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.8.0",

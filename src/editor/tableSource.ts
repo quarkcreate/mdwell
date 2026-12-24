@@ -104,7 +104,6 @@ export function alignmentMarker(a: string): string {
   return a === "center" ? ":---:" : a === "left" ? ":---" : a === "right" ? "---:" : "---";
 }
 
-const CN_NUM = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 
 export interface TableSize {
   cols: number;
@@ -121,10 +120,20 @@ export function clampTableSize(cols: number, rows: number): TableSize {
   };
 }
 
-/** 按列数/行数（含表头）生成要插入的 Markdown 表格源码。 */
-export function buildTableSnippet(cols: number, rows: number): string {
+/**
+ * 按列数/行数（含表头）生成要插入的 Markdown 表格源码。
+ * headerName 由调用方按当前语言提供；缺省用英文 "Column N"（纯函数默认不依赖 i18n）。
+ */
+export function buildTableSnippet(
+  cols: number,
+  rows: number,
+  headerName?: (index: number) => string,
+): string {
   const size = clampTableSize(cols, rows);
-  const header = Array.from({ length: size.cols }, (_, i) => `列${CN_NUM[i] ?? i + 1}`);
+  const header = Array.from(
+    { length: size.cols },
+    (_, i) => (headerName ? headerName(i) : `Column ${i + 1}`),
+  );
   const rowLine = (cells: string[]) => "| " + cells.join(" | ") + " |";
   const lines = [rowLine(header), rowLine(new Array(size.cols).fill("---"))];
   for (let r = 1; r < size.rows; r++) lines.push(rowLine(new Array(size.cols).fill("")));

@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::services::encoding::{decode, encode, Eol};
+use crate::services::encoding::{decode, encode, Eol, Warning};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -27,7 +27,7 @@ pub struct FilePayload {
     pub eol: Eol,
     pub stamp: FileStamp,
     pub size: u64,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Warning>,
     /// 解码出现替换字符：前端应暂停自动保存并要求手动确认
     pub lossy: bool,
 }
@@ -78,7 +78,7 @@ pub fn read_text_file(
     // 二进制粗检（UTF-16 BOM 除外）
     let has_utf16_bom = bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]);
     if !has_utf16_bom && bytes.iter().take(8192).any(|&b| b == 0) {
-        return Err(AppError::Other("检测到二进制内容，拒绝以文本打开".into()));
+        return Err(AppError::Other("binaryFile".into()));
     }
 
     let decoded = decode(&bytes, forced_encoding.as_deref())?;
@@ -123,7 +123,7 @@ pub fn write_text_file(req: WriteFileRequest) -> Result<WriteResult, AppError> {
     // 目标是符号链接时写到它指向的真实文件，保留链接本身不被 rename 替换
     let target = match fs::symlink_metadata(&p) {
         Ok(m) if m.file_type().is_symlink() => fs::canonicalize(&p)
-            .map_err(|_| AppError::Other("符号链接目标不存在或无法解析，已取消保存".into()))?,
+            .map_err(|_| AppError::Other("symlinkUnresolved".into()))?,
         _ => p.clone(),
     };
 
@@ -193,7 +193,7 @@ pub fn path_exists(path: String) -> bool {
 pub fn allow_asset_path(app: tauri::AppHandle, dir: String) -> Result<(), AppError> {
     app.asset_protocol_scope()
         .allow_directory(PathBuf::from(dir), true)
-        .map_err(|e| AppError::Other(e.to_string()))
+        .map_err(|e| AppError::OtherDetail("assetScope".into(), e.to_string()))
 }
 
 // ── 目录树 ──
@@ -305,7 +305,7 @@ pub fn save_image_bytes(
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.as_bytes())
-        .map_err(|e| AppError::Other(format!("base64 解码失败: {e}")))?;
+        .map_err(|e| AppError::OtherDetail("base64Decode".into(), e.to_string()))?;
     save_bytes_as_image(doc_path, &bytes, original_name)
 }
 

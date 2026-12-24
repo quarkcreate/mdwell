@@ -14,7 +14,7 @@ import {
 test("buildTableSnippet：默认 2 列 × 2 行（含表头）与旧行为一致", () => {
   assert.equal(
     buildTableSnippet(2, 2),
-    "| 列一 | 列二 |\n| --- | --- |\n|  |  |",
+    "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |",
   );
 });
 
@@ -22,12 +22,12 @@ test("buildTableSnippet：按行列数生成表头、对齐行与空数据行", 
   const src = buildTableSnippet(3, 3);
   assert.equal(
     src,
-    "| 列一 | 列二 | 列三 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |",
+    "| Column 1 | Column 2 | Column 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |",
   );
 });
 
 test("buildTableSnippet：1 列边界", () => {
-  assert.equal(buildTableSnippet(1, 2), "| 列一 |\n| --- |\n|  |");
+  assert.equal(buildTableSnippet(1, 2), "| Column 1 |\n| --- |\n|  |");
 });
 
 test("buildTableSnippet：列数上限 10 时表头命名不重复", () => {
@@ -35,7 +35,7 @@ test("buildTableSnippet：列数上限 10 时表头命名不重复", () => {
   const cells = header.split("|").map((s) => s.trim()).filter(Boolean);
   assert.equal(cells.length, 10);
   assert.equal(new Set(cells).size, 10);
-  assert.equal(cells[9], "列十");
+  assert.equal(cells[9], "Column 10");
 });
 
 test("clampTableSize：边界与默认值", () => {

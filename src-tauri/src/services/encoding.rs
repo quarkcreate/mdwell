@@ -20,6 +20,23 @@ impl Eol {
     }
 }
 
+/// 返回给前端的稳定 warning code + 参数，由前端按当前语言渲染。
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Warning {
+    pub code: String,
+    pub params: serde_json::Value,
+}
+
+impl Warning {
+    fn new(code: &str, params: serde_json::Value) -> Self {
+        Self {
+            code: code.to_string(),
+            params,
+        }
+    }
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Decoded {
@@ -27,7 +44,7 @@ pub struct Decoded {
     pub encoding: String,
     pub bom: bool,
     pub eol: Eol,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Warning>,
     /// 解码过程中出现无法还原的字节（内容含替换字符），保存前必须让用户确认
     pub lossy: bool,
 }
@@ -76,9 +93,7 @@ pub fn decode(bytes: &[u8], forced: Option<&str>) -> Result<Decoded, AppError> {
         let (s, had_errors) = match std::str::from_utf8(rest) {
             Ok(s) => (s.to_string(), false),
             Err(_) => {
-                warnings.push(
-                    "UTF-8 BOM 文件包含非法 UTF-8 字节，无法解码的部分已显示为替换字符".into(),
-                );
+                warnings.push(Warning::new("utf8BomInvalid", serde_json::json!({})));
                 (String::from_utf8_lossy(rest).to_string(), true)
             }
         };
@@ -88,25 +103,34 @@ pub fn decode(bytes: &[u8], forced: Option<&str>) -> Result<Decoded, AppError> {
         // 已手工去掉 BOM：不再让 encoding_rs 探测/剥离正文开头的 U+FEFF
         let (cow, had_errors) = encoding_rs::UTF_16LE.decode_without_bom_handling(&bytes[2..]);
         if had_errors {
-            warnings.push("UTF-16LE 解码有替换字符".into());
+            warnings.push(Warning::new(
+                "utf16DecodeErrors",
+                serde_json::json!({ "encoding": "UTF-16LE" }),
+            ));
         }
         return Ok(finish(cow.to_string(), "UTF-16LE", true, &mut warnings, had_errors));
     }
     if bytes.starts_with(&[0xFE, 0xFF]) {
         let (cow, had_errors) = encoding_rs::UTF_16BE.decode_without_bom_handling(&bytes[2..]);
         if had_errors {
-            warnings.push("UTF-16BE 解码有替换字符".into());
+            warnings.push(Warning::new(
+                "utf16DecodeErrors",
+                serde_json::json!({ "encoding": "UTF-16BE" }),
+            ));
         }
         return Ok(finish(cow.to_string(), "UTF-16BE", true, &mut warnings, had_errors));
     }
 
     if let Some(label) = forced {
         let enc = Encoding::for_label(label.as_bytes()).ok_or_else(|| {
-            AppError::BadPath(format!("未知编码标签: {label}"))
+            AppError::OtherDetail("unknownEncoding".into(), label.to_string())
         })?;
         let (cow, used, had_errors) = enc.decode(bytes);
         if had_errors {
-            warnings.push(format!("按 {label} 解码出现替换字符，可能编码不对"));
+            warnings.push(Warning::new(
+                "forcedDecodeErrors",
+                serde_json::json!({ "encoding": label }),
+            ));
         }
         let name = canonical_name(used.name());
         return Ok(finish(cow.to_string(), &name, false, &mut warnings, had_errors));
@@ -123,12 +147,13 @@ pub fn decode(bytes: &[u8], forced: Option<&str>) -> Result<Decoded, AppError> {
     let enc = det.guess(None, chardetng::Utf8Detection::Allow);
     let (cow, used, had_errors) = enc.decode(bytes);
     if had_errors {
-        warnings.push("自动检测编码解码出现替换字符，建议手动指定编码".into());
+        warnings.push(Warning::new("autoDecodeErrors", serde_json::json!({})));
     }
     let name = canonical_name(used.name());
     if name != "UTF-8" {
-        warnings.push(format!(
-            "已按 {name} 编码打开（非 UTF-8），保存时将按该编码写回；如需 UTF-8 请另存为"
+        warnings.push(Warning::new(
+            "nonUtf8Opened",
+            serde_json::json!({ "encoding": name }),
         ));
     }
     Ok(finish(cow.to_string(), &name, false, &mut warnings, had_errors))
@@ -145,11 +170,15 @@ fn finish(
     text: String,
     encoding: &str,
     bom: bool,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<Warning>,
     lossy: bool,
 ) -> Decoded {
-    if lossy && !warnings.iter().any(|w| w.contains("替换字符")) {
-        warnings.push("内容包含解码替换字符，保存前请核对原文".into());
+    if lossy
+        && !warnings
+            .iter()
+            .any(|w| w.code == "utf8BomInvalid" || w.code.ends_with("DecodeErrors"))
+    {
+        warnings.push(Warning::new("lossyContent", serde_json::json!({})));
     }
     let eol = detect_eol(&text);
     // 混合换行提示
@@ -161,7 +190,7 @@ fn finish(
         let has_cr_only = text.replace("\r\n", "").contains('\r');
         let kinds = has_crlf as u8 + has_lf_only as u8 + has_cr_only as u8;
         if kinds > 1 {
-            warnings.push("文件包含混合换行符，保存时将统一为多数换行".into());
+            warnings.push(Warning::new("mixedEol", serde_json::json!({})));
         }
     }
     Decoded {
@@ -201,16 +230,14 @@ pub fn encode(text: &str, encoding: &str, bom: bool, eol: Eol) -> Result<Vec<u8>
         }
         name => {
             let enc = Encoding::for_label(name.as_bytes())
-                .ok_or_else(|| AppError::Unencodable(format!("未知编码: {name}")))?;
+                .ok_or_else(|| AppError::OtherDetail("unknownEncoding".into(), name.to_string()))?;
             let (cow, _, had_errors) = enc.encode(&with_eol);
             (cow.into_owned(), had_errors)
         }
     };
 
     if had_errors {
-        return Err(AppError::Unencodable(format!(
-            "当前编码 {encoding} 无法表示新增字符，请另存为 UTF-8"
-        )));
+        return Err(AppError::Unencodable(encoding.to_string()));
     }
 
     if bom {
@@ -367,7 +394,7 @@ mod tests {
         let decoded = decode(&src, None).unwrap();
         assert!(decoded.lossy, "非法 UTF-8 字节必须标记为有损");
         assert!(decoded.text.contains('\u{FFFD}'));
-        assert!(decoded.warnings.iter().any(|w| w.contains("替换字符")));
+        assert!(decoded.warnings.iter().any(|w| w.code == "utf8BomInvalid"));
     }
 
     #[test]
@@ -378,9 +405,20 @@ mod tests {
         let decoded = decode(&src, None).unwrap();
         assert_ne!(decoded.encoding, "UTF-8");
         assert!(
-            decoded.warnings.iter().any(|w| w.contains("非 UTF-8")),
+            decoded
+                .warnings
+                .iter()
+                .any(|w| w.code == "nonUtf8Opened"),
             "非 UTF-8 文件打开时必须给出明确提示，warnings={:?}",
             decoded.warnings
         );
+    }
+
+    #[test]
+    fn warning_serializes_as_code_and_params() {
+        let w = Warning::new("nonUtf8Opened", serde_json::json!({ "encoding": "GB18030" }));
+        let v = serde_json::to_value(&w).unwrap();
+        assert_eq!(v["code"], "nonUtf8Opened");
+        assert_eq!(v["params"]["encoding"], "GB18030");
     }
 }

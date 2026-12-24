@@ -26,6 +26,7 @@ import { INLINE_CODE_KEY, QUOTE_KEY } from "../shortcuts";
 import { listMarkerEnd } from "./listMarker";
 import { shouldSnapToLineEnd } from "./lineEndClick";
 import { shouldClearTableAnchor } from "./tableOps";
+import { UI_FONT_STACK } from "../fonts";
 
 export interface MainEditor {
   view: EditorView;
@@ -56,7 +57,7 @@ function baseTheme(dark: boolean) {
     {
       "&": { height: "100%", fontSize: "15px" },
       ".cm-scroller": {
-        fontFamily: "'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif",
+        fontFamily: UI_FONT_STACK,
         lineHeight: "1.7",
       },
       ".cm-content": { padding: "16px 32px", maxWidth: "860px", margin: "0 auto" },
