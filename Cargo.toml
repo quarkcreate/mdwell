@@ -1,0 +1,6 @@
+[workspace]
+members = ["src-tauri", "crates/md-core"]
+resolver = "2"
+
+[workspace.package]
+license = "MIT"

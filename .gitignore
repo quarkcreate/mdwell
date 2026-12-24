@@ -1,0 +1,34 @@
+# 依赖与构建产物
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+crates/*/target/
+target/
+target-wasm/
+src/wasm/pkg/
+.vite/
+
+# 日志与临时
+*.log
+*.tmp
+*.bak
+
+# 用户放入的 Typora 安装包（不要纳入仓库）
+typora*.exe
+_reference/
+
+# 测试产物
+fixtures/assets/
+fixtures/m4-doc.md
+fixtures/autosave-test.md
+fixtures/table-edit-test*.md
+fixtures/table-edit-diag.md
+fixtures/table-diag.md
+fixtures/golden-ime-test-*.md
+scripts/diag-close.mjs
+scripts/diag-p0-table.mjs
+scripts/p0-native-prep.mjs
+
+# 验收会话的工作目录（本地证据，不随产品仓库发布）
+.acceptance/

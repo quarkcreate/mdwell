@@ -1,0 +1,58 @@
+name: macOS universal DMG
+
+# 路线 A：在 GitHub Actions 的 macOS runner 上出 universal2 的 .app / .dmg。
+# 当前为未签名（ad-hoc）构建，下载后需按 docs/MACOS.md 处理 Gatekeeper。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    # macos-14 标签已被 GitHub 下线（会秒取消）；使用 macos-latest
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Rust (universal + wasm targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build universal app + dmg
+        run: npx tauri build --target universal-apple-darwin
+        env:
+          # 未签名：使用 ad-hoc 签名，避免 arm64 完全无签名无法启动
+          CI: true
+
+      - name: Package .app and checksums
+        run: |
+          mkdir -p artifact
+          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg artifact/
+          ditto -c -k --sequesterRsrc --keepParent \
+            "target/universal-apple-darwin/release/bundle/macos/mdwell.app" \
+            "artifact/mdwell.app.zip"
+          shasum -a 256 artifact/* > artifact/SHA256SUMS.txt
+          cat artifact/SHA256SUMS.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdwell-macos-universal
+          path: artifact/
+          if-no-files-found: error
