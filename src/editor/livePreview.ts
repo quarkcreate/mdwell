@@ -947,6 +947,7 @@ class TableEditWidget extends WidgetType {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = label;
+      b.title = label;
       b.disabled = !enabled;
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", (e) => {

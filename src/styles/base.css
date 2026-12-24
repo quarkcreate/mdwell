@@ -842,6 +842,7 @@ body {
   left: 0;
   z-index: 50;
   min-width: 200px;
+  max-width: min(360px, 90vw);
   padding: 4px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -861,6 +862,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  max-width: 100%;
+  overflow: hidden;
   border: none;
   background: none;
   color: var(--fg);
@@ -870,6 +873,14 @@ body {
   padding: 4px 10px;
   border-radius: 4px;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.menu-item > span:first-child,
+.ctx-item > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -886,6 +897,7 @@ body {
   color: var(--muted);
   font-size: 11px;
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 .menu-sep {
@@ -899,6 +911,7 @@ body {
   position: fixed;
   z-index: 1000;
   min-width: 200px;
+  max-width: min(360px, 90vw);
   padding: 4px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -913,6 +926,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  max-width: 100%;
+  overflow: hidden;
   border: none;
   background: none;
   color: var(--fg);
@@ -1044,7 +1059,15 @@ body {
   white-space: nowrap;
 }
 
-/* 德语/俄语表格菜单项更长，避免被挤压换行 */
+/* 德语/俄语表格菜单项更长，避免被挤压换行；超长时省略并保留 title */
 .cm-md-table-menu {
   min-width: 220px;
+  max-width: min(360px, 90vw);
+}
+
+.cm-md-table-menu button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

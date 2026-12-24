@@ -46,6 +46,7 @@ export function showContextMenu(x: number, y: number, entries: CtxEntry[]): void
     item.disabled = disabled;
     const label = document.createElement("span");
     label.textContent = (checked ? "✓ " : "") + entry.label;
+    item.title = entry.label;
     item.appendChild(label);
     if (entry.shortcut) {
       const sc = document.createElement("span");

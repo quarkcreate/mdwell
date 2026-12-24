@@ -533,7 +533,11 @@ export function renderApp(root: HTMLElement): void {
       if (!targetPath) return false;
       const savePath = targetPath;
       if (t.meta.lossy) {
-        const ok = await confirm(tr("dialogs.lossyMessage", { name: basename(savePath) }), {
+        // 原地保存会覆盖原文件；另存到新目标只是写入目标文件，两种情况分开提示
+        const lossyMessage = targetChanged
+          ? tr("dialogs.lossyMessage", { name: basename(savePath) })
+          : tr("dialogs.lossyMessageInPlace", { name: basename(savePath) });
+        const ok = await confirm(lossyMessage, {
           title: tr("dialogs.lossyTitle"),
           kind: "warning",
           okLabel: tr("common.save"),

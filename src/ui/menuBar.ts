@@ -71,6 +71,7 @@ export function createMenuBar(host: HTMLElement, menus: MenuDef[]): void {
       const label = document.createElement("span");
       const checked = entry.checked?.() === true;
       label.textContent = (checked ? "✓ " : "") + entry.label;
+      item.title = entry.label;
       item.appendChild(label);
       if (entry.shortcut) {
         const sc = document.createElement("span");
@@ -94,7 +95,13 @@ export function createMenuBar(host: HTMLElement, menus: MenuDef[]): void {
     openIndex = index;
     fill(menu);
     panel.hidden = false;
-    panel.style.left = `${tabs[index].offsetLeft}px`;
+    // 900px 最小窗口下靠右菜单不能超出视口：先量宽度再向内夹紧
+    const hostRect = host.getBoundingClientRect();
+    const desiredLeft = Math.min(
+      hostRect.left + tabs[index].offsetLeft,
+      window.innerWidth - panel.getBoundingClientRect().width - 8,
+    );
+    panel.style.left = `${Math.max(8, desiredLeft) - hostRect.left}px`;
     for (let i = 0; i < tabs.length; i++) tabs[i].classList.toggle("menu-open", i === index);
   };
 

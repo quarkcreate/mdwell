@@ -73,6 +73,23 @@ test("非专有名词文案不与 en 完全相同（白名单注明理由）", (
   assert.deepEqual(problems, []);
 });
 
+test("有损编码提示区分原地覆盖与另存目标", () => {
+  for (const lang of LANGS) {
+    assert.ok("dialogs.lossyMessageInPlace" in LOCALES[lang], `${lang} 缺 dialogs.lossyMessageInPlace`);
+    assert.notEqual(
+      JSON.stringify(LOCALES[lang]["dialogs.lossyMessage"]),
+      JSON.stringify(LOCALES[lang]["dialogs.lossyMessageInPlace"]),
+      `${lang} 两种有损保存场景不应共用同一文案`,
+    );
+  }
+  setLang("en");
+  assert.match(t("dialogs.lossyMessageInPlace", { name: "a.md" }), /original file/);
+  assert.match(t("dialogs.lossyMessage", { name: "a.md" }), /target file/);
+  setLang("zh-CN");
+  assert.match(t("dialogs.lossyMessageInPlace", { name: "a.md" }), /原文件/);
+  assert.match(t("dialogs.lossyMessage", { name: "a.md" }), /目标文件/);
+});
+
 test("t() 缺 key 回退 en，再回退 key 本身", () => {
   setLang("zh-CN");
   const backup = zhCN["common.untitled"];
