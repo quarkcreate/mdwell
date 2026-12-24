@@ -4,6 +4,8 @@
 
 输入 Markdown，当场就看到排好版的效果：标题、列表、表格、公式、Mermaid 图表都在原地渲染，光标移过去才露出源码。安装包约 12 MB，基于系统自带的 WebKit，不内置 Chromium。
 
+![mdwell 截图](docs/images/screenshot.png)
+
 **特色**
 
 - **轻量**：Tauri v2 + Rust，核心解析用 Rust/WASM，无 Electron 运行时
