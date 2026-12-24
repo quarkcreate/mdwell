@@ -28,8 +28,8 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--fg);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "PingFang TC",
-    "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--ui-font, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans", "Microsoft YaHei", system-ui, sans-serif);
   font-size: 14px;
 }
 
@@ -623,12 +623,24 @@ body {
 .statusbar {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   padding: 4px 12px;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
+}
+
+/* 路径可能很长，省略号截断并保留 title；右侧统计不压缩 */
+.statusbar #status-left {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusbar #status-right {
+  flex: 0 0 auto;
 }
 
 /* ── 冒烟页 ── */
@@ -980,6 +992,7 @@ body {
 
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
@@ -1031,6 +1044,7 @@ body {
   white-space: nowrap;
 }
 
+/* 德语/俄语表格菜单项更长，避免被挤压换行 */
 .cm-md-table-menu {
-  min-width: 160px;
+  min-width: 220px;
 }

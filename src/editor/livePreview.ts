@@ -18,8 +18,8 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import type { BlockSpan, DocModel, InlineSpan, Range as SpanRange, TableModel } from "../wasm/types";
 import { EMPTY_MODEL } from "../wasm/types";
 import { parseMarkdown } from "../wasm/loader";
-import { t as tr } from "../i18n";
-import { UI_FONT_STACK } from "../fonts";
+import { getLang, t as tr } from "../i18n";
+import { fontStackFor } from "../fonts";
 import {
   buildTableSource,
   hasTablePrefix,
@@ -226,7 +226,7 @@ class MermaidWidget extends WidgetType {
           startOnLoad: false,
           securityLevel: "strict",
           theme: "default",
-          fontFamily: UI_FONT_STACK,
+          fontFamily: fontStackFor(getLang()),
         });
         const { svg } = await mermaid.render(id, this.code);
         if (wrap.isConnected) {

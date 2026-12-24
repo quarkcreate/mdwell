@@ -206,6 +206,14 @@ export const en: Record<MessageKey, MessageValue> = {
   "context.heading1": "Heading 1",
 
   "language.nativeZhCN": "简体中文",
+  "language.nativeZhTW": "繁體中文",
+  "language.nativeJa": "日本語",
+  "language.nativeKo": "한국어",
+  "language.nativeEs": "Español",
+  "language.nativeFr": "Français",
+  "language.nativeDe": "Deutsch",
+  "language.nativePtBR": "Português (Brasil)",
+  "language.nativeRu": "Русский",
   "language.nativeEn": "English",
 
   "error.io": "File I/O failed: {detail}",

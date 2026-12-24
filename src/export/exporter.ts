@@ -6,10 +6,10 @@ import { isMac } from "../shortcuts";
 import { resolveExportImagePath } from "../paths";
 import { sanitizeExportDom } from "./sanitize";
 import { getLang, getLangDir } from "../i18n";
-import { UI_FONT_STACK, MONO_FONT_STACK } from "../fonts";
+import { fontStackFor, MONO_FONT_STACK } from "../fonts";
 
-const EXPORT_CSS = `
-body { font-family: ${UI_FONT_STACK}; max-width: 860px; margin: 32px auto; padding: 0 24px; line-height: 1.7; color: #1f2328; }
+const exportCss = () => `
+body { font-family: ${fontStackFor(getLang())}; max-width: 860px; margin: 32px auto; padding: 0 24px; line-height: 1.7; color: #1f2328; }
 h1,h2,h3,h4,h5,h6 { line-height: 1.35; margin: 1.2em 0 0.5em; }
 h1 { font-size: 1.9em; } h2 { font-size: 1.55em; } h3 { font-size: 1.3em; }
 code { font-family: ${MONO_FONT_STACK}; background: rgba(127,127,127,.13); padding: 1px 4px; border-radius: 4px; font-size: .92em; }
@@ -32,9 +32,9 @@ hr { border: none; border-top: 2px solid #d0d7de; margin: 20px 0; }
 
 // 打印专用样式：全部限定在 @media print 与 #print-root 内，屏幕布局不受影响。
 // （导出的独立 HTML 仍使用上面的 EXPORT_CSS。）
-const PRINT_CSS = `
+const printCss = () => `
 @media print {
-  #print-root { font-family: ${UI_FONT_STACK}; color: #1f2328; line-height: 1.7; }
+  #print-root { font-family: ${fontStackFor(getLang())}; color: #1f2328; line-height: 1.7; }
   #print-root h1, #print-root h2, #print-root h3, #print-root h4, #print-root h5, #print-root h6 { line-height: 1.35; margin: 1.2em 0 0.5em; }
   #print-root h1 { font-size: 1.9em; } #print-root h2 { font-size: 1.55em; } #print-root h3 { font-size: 1.3em; }
   #print-root code { font-family: ${MONO_FONT_STACK}; background: rgba(127,127,127,.13); padding: 1px 4px; border-radius: 4px; font-size: .92em; }
@@ -96,7 +96,7 @@ export async function buildExportHtml(source: string, title: string): Promise<st
 <meta charset="utf-8">
 <title>${safeTitle}</title>
 <style>${katexCss}</style>
-<style>${EXPORT_CSS}</style>
+<style>${exportCss()}</style>
 </head>
 <body>
 ${container.innerHTML}
@@ -135,7 +135,7 @@ export async function printToPdf(
   // 打印样式只放 @media print + #print-root：不再收集文档全部 <style>，
   // 避免 EXPORT_CSS 的 body max-width/margin 在打印期间改变主窗口布局。
   const style = document.createElement("style");
-  style.textContent = `${katexCss}\n${PRINT_CSS}`;
+  style.textContent = `${katexCss}\n${printCss()}`;
   root.appendChild(style);
 
   const holder = document.createElement("div");

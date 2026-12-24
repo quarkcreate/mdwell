@@ -205,6 +205,14 @@ export const zhCN = {
   "context.heading1": "标题 1",
 
   "language.nativeZhCN": "简体中文",
+  "language.nativeZhTW": "繁體中文",
+  "language.nativeJa": "日本語",
+  "language.nativeKo": "한국어",
+  "language.nativeEs": "Español",
+  "language.nativeFr": "Français",
+  "language.nativeDe": "Deutsch",
+  "language.nativePtBR": "Português (Brasil)",
+  "language.nativeRu": "Русский",
   "language.nativeEn": "English",
 
   "error.io": "读写文件失败：{detail}",

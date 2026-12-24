@@ -193,6 +193,8 @@ export function renderApp(root: HTMLElement): void {
 
   const setMessage = (text: string) => {
     msgEl.textContent = text;
+    // 长语言（de/ru/pt-BR）下状态消息可能被省略号截断，悬停可看全文
+    msgEl.title = text;
   };
 
   const refreshChrome = () => {
@@ -201,6 +203,7 @@ export function renderApp(root: HTMLElement): void {
     const name = t.meta.path ? basename(t.meta.path) : tr("common.untitled");
     titleEl.textContent = `${t.meta.dirty ? "● " : ""}${name}`;
     leftEl.textContent = `${t.meta.path ?? tr("common.untitled")} · ${t.meta.encoding}${t.meta.bom ? " (BOM)" : ""} · ${t.meta.eol.toUpperCase()}`;
+    leftEl.title = leftEl.textContent;
     document.title = `${t.meta.dirty ? "● " : ""}${name} — mdwell`;
   };
 
@@ -237,6 +240,7 @@ export function renderApp(root: HTMLElement): void {
       paras: formatNumber(s.paragraphs),
       headings: formatNumber(model.outline.length),
     });
+    rightEl.title = rightEl.textContent;
     outlineEl.innerHTML = "";
     for (const h of model.outline) {
       const a = document.createElement("a");

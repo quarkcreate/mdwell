@@ -96,8 +96,8 @@ struct MenuLabels {
 
 #[cfg(target_os = "macos")]
 fn menu_labels(lang: &str) -> MenuLabels {
-    if lang.starts_with("zh") {
-        MenuLabels {
+    match lang {
+        "zh-CN" | "zh-Hans" => MenuLabels {
             file: "文件",
             edit: "编辑",
             window: "窗口",
@@ -106,9 +106,88 @@ fn menu_labels(lang: &str) -> MenuLabels {
             redo: "重做",
             select_all: "全选",
             quit: "退出 mdwell",
-        }
-    } else {
-        MenuLabels {
+        },
+        "zh-TW" | "zh-Hant" | "zh-HK" | "zh-MO" => MenuLabels {
+            file: "檔案",
+            edit: "編輯",
+            window: "視窗",
+            close_tab: "關閉分頁",
+            undo: "復原",
+            redo: "重做",
+            select_all: "全選",
+            quit: "結束 mdwell",
+        },
+        "ja" => MenuLabels {
+            file: "ファイル",
+            edit: "編集",
+            window: "ウインドウ",
+            close_tab: "タブを閉じる",
+            undo: "取り消す",
+            redo: "やり直す",
+            select_all: "すべてを選択",
+            quit: "mdwell を終了",
+        },
+        "ko" => MenuLabels {
+            file: "파일",
+            edit: "편집",
+            window: "윈도우",
+            close_tab: "탭 닫기",
+            undo: "실행 취소",
+            redo: "다시 실행",
+            select_all: "전체 선택",
+            quit: "mdwell 종료",
+        },
+        "es" => MenuLabels {
+            file: "Archivo",
+            edit: "Edición",
+            window: "Ventana",
+            close_tab: "Cerrar pestaña",
+            undo: "Deshacer",
+            redo: "Rehacer",
+            select_all: "Seleccionar todo",
+            quit: "Salir de mdwell",
+        },
+        "fr" => MenuLabels {
+            file: "Fichier",
+            edit: "Édition",
+            window: "Fenêtre",
+            close_tab: "Fermer l’onglet",
+            undo: "Annuler",
+            redo: "Rétablir",
+            select_all: "Tout sélectionner",
+            quit: "Quitter mdwell",
+        },
+        "de" => MenuLabels {
+            file: "Ablage",
+            edit: "Bearbeiten",
+            window: "Fenster",
+            close_tab: "Tab schließen",
+            undo: "Widerrufen",
+            redo: "Wiederholen",
+            select_all: "Alles auswählen",
+            quit: "mdwell beenden",
+        },
+        "pt-BR" | "pt" => MenuLabels {
+            file: "Arquivo",
+            edit: "Editar",
+            window: "Janela",
+            close_tab: "Fechar Aba",
+            undo: "Desfazer",
+            redo: "Refazer",
+            select_all: "Selecionar Tudo",
+            quit: "Sair do mdwell",
+        },
+        "ru" => MenuLabels {
+            file: "Файл",
+            edit: "Правка",
+            window: "Окно",
+            close_tab: "Закрыть вкладку",
+            undo: "Отменить",
+            redo: "Повторить",
+            select_all: "Выбрать все",
+            quit: "Завершить mdwell",
+        },
+        _ => MenuLabels {
             file: "File",
             edit: "Edit",
             window: "Window",
@@ -117,7 +196,7 @@ fn menu_labels(lang: &str) -> MenuLabels {
             redo: "Redo",
             select_all: "Select All",
             quit: "Quit mdwell",
-        }
+        },
     }
 }
 
