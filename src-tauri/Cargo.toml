@@ -1,6 +1,6 @@
 [package]
 name = "mdwell"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 description = "mdwell — 轻量级 Typora 式所见即所得 Markdown 编辑器"
 license = "MIT"
